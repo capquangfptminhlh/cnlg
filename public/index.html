@@ -43,6 +43,7 @@
         <span><i class="fa-solid fa-shield-halved"></i> Theo dõi đơn hàng thuận tiện</span>
       </div>
       <div class="top-links">
+        <a href="https://zalo.me/0769888839" target="_blank" rel="noopener" class="admin-link"><i class="fa-solid fa-headset"></i> Zalo hỗ trợ đơn hàng: 0769888839</a>
         <a href="#" class="admin-link" id="openTrackBtn"><i class="fa-solid fa-magnifying-glass-location"></i> Tra cứu đơn hàng</a>
       </div>
     </div>
@@ -583,7 +584,7 @@
           <div class="pay-options">
             <label class="pay-option" id="payOptCod">
               <input type="radio" name="payMethod" value="COD">
-              <span><strong><i class="fa-solid fa-truck-fast"></i> Thanh toán khi nhận hàng (COD)</strong><small>Kiểm tra hàng rồi trả tiền cho nhân viên giao hàng</small></span>
+              <span><strong><i class="fa-solid fa-truck-fast"></i> Thanh toán khi nhận hàng (COD) · Cọc trước 5%</strong><small>Để xác nhận đơn và giữ hàng xuất kho ngay, quý khách vui lòng chuyển khoản trước 5% giá trị đơn — 95% còn lại kiểm tra hàng chuẩn mới thanh toán khi nhận</small></span>
             </label>
             <label class="pay-option" id="payOptBank">
               <input type="radio" name="payMethod" value="BANK">
@@ -614,6 +615,19 @@
             <span>Tổng thanh toán:</span>
             <span class="price-highlight" id="summaryTotal">0 đ</span>
           </div>
+          <div class="cod-deposit-callout" id="codDepositBox" hidden>
+            <div class="cod-deposit-head"><i class="fa-solid fa-shield-halved"></i> Chính sách xác nhận đơn COD</div>
+            <p class="cod-deposit-desc">Để ưu tiên đóng gói và giữ hàng xuất kho nhanh chóng, quý khách vui lòng chuyển khoản cọc trước <strong id="codDepositPctLabel">5%</strong> giá trị đơn hàng (được trừ thẳng vào tổng đơn).</p>
+            <div class="cod-deposit-rows">
+              <div class="flex-between"><span>Chuyển khoản trước (<span id="codDepositPctSpan">5%</span>):</span><strong id="summaryCodDeposit">0 đ</strong></div>
+              <div class="flex-between"><span>Thanh toán khi nhận hàng:</span><strong id="summaryCodRemaining">0 đ</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="order-support-bar">
+          <i class="fa-solid fa-headset"></i>
+          <span>Cần hỗ trợ đơn hàng? Nhắn ngay <a href="https://zalo.me/0769888839" target="_blank" rel="noopener">Zalo Hỗ trợ đơn hàng: <strong>0769888839</strong></a></span>
         </div>
 
         <div class="checkout-actions flex-between">
@@ -678,7 +692,9 @@
 
         <div class="qr-codes-info">
           <div>Mã đơn: <strong id="qrHmCode">...</strong></div>
+          <span class="qr-mode-badge" id="qrModeBadge" hidden>CỌC TRƯỚC 5% ĐƠN COD</span>
         </div>
+        <div class="qr-cod-breakdown" id="qrCodBreakdown" hidden></div>
 
         <div class="qr-content-grid">
           <!-- Left: Big QR Image -->
@@ -731,6 +747,11 @@
           <span id="qrAlertText">Vui lòng chuyển <strong>chính xác số tiền và nội dung chuyển khoản</strong>. Đơn hàng được xuất kho ngay khi cửa hàng xác nhận đã nhận tiền.</span>
         </div>
 
+        <div class="order-support-bar" style="margin-bottom:12px;">
+          <i class="fa-solid fa-headset"></i>
+          <span>Cần hỗ trợ xác nhận đơn hàng? Liên hệ <a href="https://zalo.me/0769888839" target="_blank" rel="noopener">Zalo Hỗ trợ đơn hàng: <strong>0769888839</strong></a></span>
+        </div>
+
         <div class="qr-actions flex-between">
           <button class="btn-confirm-transfer" id="simulatePaidBtn">
             <i class="fa-solid fa-paper-plane"></i> Tôi Đã Chuyển Khoản
@@ -756,6 +777,11 @@
             <span>Trạng thái:</span>
             <span class="badge-success"><i class="fa-solid fa-box-open"></i> Đã thanh toán – chờ xuất kho</span>
           </div>
+        </div>
+
+        <div class="order-support-bar" style="margin-bottom:12px;">
+          <i class="fa-solid fa-headset"></i>
+          <span>Theo dõi &amp; hỗ trợ đơn hàng: <a href="https://zalo.me/0769888839" target="_blank" rel="noopener">Zalo Hỗ trợ đơn hàng: <strong>0769888839</strong></a></span>
         </div>
 
         <button class="btn-primary-block" id="finishOrderBtn">
@@ -792,6 +818,10 @@
         </div>
       </form>
       <div id="trackResult"></div>
+      <div class="order-support-bar" style="margin-top:12px;">
+        <i class="fa-solid fa-headset"></i>
+        <span>Cần hỗ trợ đơn hàng? Liên hệ <a href="https://zalo.me/0769888839" target="_blank" rel="noopener">Zalo Hỗ trợ đơn hàng: <strong>0769888839</strong></a></span>
+      </div>
     </div>
   </div>
 

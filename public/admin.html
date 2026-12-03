@@ -261,12 +261,12 @@
               <table class="orders-table">
                 <thead>
                   <tr>
-                    <th>Đơn hàng</th>
+                    <th>Thông tin đơn hàng</th>
                     <th>Khách hàng</th>
                     <th>Sản phẩm</th>
                     <th>Thanh toán</th>
-                    <th>Trạng thái</th>
-                    <th>Thao tác</th>
+                    <th>Tình trạng đơn hàng</th>
+                    <th>Xử lý đơn hàng</th>
                   </tr>
                 </thead>
                 <tbody id="ordersTableBody"></tbody>
@@ -474,6 +474,10 @@
               <label class="pricing-field">
                 <span>Giá trị COD tối đa mỗi đơn (đ)</span>
                 <input type="number" id="payCodMax" min="0" step="100000">
+              </label>
+              <label class="pricing-field">
+                <span>Cọc trước khi chọn COD (%)</span>
+                <input type="number" id="payCodDeposit" min="0" max="100" step="1" value="5">
               </label>
               <label class="pricing-field">
                 <span><input type="checkbox" id="payBank"> Cho phép Chuyển khoản ngân hàng (VietQR)</span>

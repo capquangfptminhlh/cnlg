@@ -1331,6 +1331,15 @@ function paymentReadiness() {
     checkoutEstimatedTotal, { loaded: payOptionsLoaded, empty: state.cart.length === 0,
       shippingStatus: checkoutShippingStatus });
 }
+function codDepositPct() {
+  const raw = payOptions?.cod?.depositPercent;
+  return raw == null ? 5 : Math.max(0, Math.min(100, Number(raw) || 0));
+}
+function calcCodDeposit(total) {
+  const pct = codDepositPct();
+  if (!(Number(total) > 0) || !(pct > 0)) return 0;
+  return Math.round(Number(total) * pct / 100);
+}
 function updatePayButton() {
   const cod = selectedPayMethod() === 'COD';
   const readiness = paymentReadiness();
@@ -1340,12 +1349,37 @@ function updatePayButton() {
     : checkoutShippingStatus === 'pending' ? 'Đang tính phí ship…'
       : checkoutShippingStatus === 'error' ? 'Chưa tính được phí ship' : 'Chưa thể đặt hàng';
   const total = checkoutEstimatedTotal > 0 ? ` · ${formatPrice(checkoutEstimatedTotal)}` : '';
+  const pct = cod ? codDepositPct() : 0;
+  const deposit = cod && checkoutEstimatedTotal > 0 ? calcCodDeposit(checkoutEstimatedTotal) : 0;
+  const remaining = Math.max(0, Number(checkoutEstimatedTotal || 0) - deposit);
+
+  const codBox = document.getElementById('codDepositBox');
+  if (codBox) {
+    codBox.hidden = !(cod && deposit > 0);
+    if (deposit > 0) {
+      const pctStr = `${pct}%`;
+      const lbl = document.getElementById('codDepositPctLabel');
+      const spn = document.getElementById('codDepositPctSpan');
+      const depEl = document.getElementById('summaryCodDeposit');
+      const remEl = document.getElementById('summaryCodRemaining');
+      if (lbl) lbl.innerText = pctStr;
+      if (spn) spn.innerText = pctStr;
+      if (depEl) depEl.innerText = formatPrice(deposit);
+      if (remEl) remEl.innerText = formatPrice(remaining);
+    }
+  }
+
   submitOrderBtn.innerHTML = !readiness.allowed
     ? `<i class="fa-solid ${checkoutShippingStatus === 'pending' ? 'fa-spinner fa-spin' : 'fa-location-dot'}"></i> ${why}`
-    : cod ? `<i class="fa-solid fa-check"></i> Đặt hàng${total}`
+    : cod
+      ? (deposit > 0
+        ? `<i class="fa-solid fa-qrcode"></i> Đặt hàng & cọc ${pct}% (${formatPrice(deposit)})`
+        : `<i class="fa-solid fa-check"></i> Đặt hàng${total}`)
       : `<i class="fa-solid fa-qrcode"></i> Đặt hàng & nhận mã QR${total}`;
   const note = document.getElementById('payMethodNote');
-  note.innerText = readiness.note;
+  note.innerText = readiness.allowed && cod && deposit > 0
+    ? `Chuyển khoản cọc trước ${pct}% (${formatPrice(deposit)}) để xác nhận đơn COD; kiểm tra hàng rồi thanh toán ${formatPrice(remaining)} khi nhận.`
+    : readiness.note;
   note.style.color = readiness.allowed ? '#66768d' : '#c2410c';
 }
 document.querySelectorAll('input[name="payMethod"]').forEach(r => r.addEventListener('change', updatePayButton));
@@ -1511,7 +1545,7 @@ checkoutForm.addEventListener('submit', async e => {
     checkoutModal.classList.remove('open');
     rememberOrder(json.orderId, customer.phone);
     trackStep('order');
-    if (json.payment_method === 'COD') {
+    if (json.payment_method === 'COD' && !json.requires_deposit && !(Number(json.deposit_amount) > 0)) {
       state.cart = [];
       updateCartUI();
       openTrackModal({ id: json.orderId, phone: customer.phone });
@@ -1519,9 +1553,10 @@ checkoutForm.addEventListener('submit', async e => {
       trackResult.insertAdjacentHTML('afterbegin', `<div class="cod-success"><i class="fa-solid fa-circle-check"></i><div><strong>Đặt hàng thành công!</strong><br>Bạn thanh toán <strong>${formatPrice(json.total_amount)}</strong> khi nhận hàng. Lưu mã đơn <strong>${esc(json.orderId)}</strong> để tra cứu.</div></div>`);
       return;
     }
-    openRealtimeQrModal();
     state.activeOrder = json.orderId;
     state.activeOrderKey = json.access_key || '';
+    state.activeOrderMeta = json;
+    openRealtimeQrModal();
     socket.emit('join-order', { orderId: json.orderId, key: state.activeOrderKey });
     // Đề phòng QR được tạo trước khi socket kịp vào phòng: hỏi lại trạng thái đơn
     setTimeout(() => pollOrderOnce(json.orderId), 2500);
@@ -1540,7 +1575,17 @@ async function pollOrderOnce(orderId) {
   if (state.activeOrder !== orderId || !qrStageConnecting || qrStageConnecting.classList.contains('hidden')) return;
   try {
     const json = await (await fetch(`/api/orders/${orderId}`, { headers: { 'X-Order-Key': state.activeOrderKey || '' } })).json();
-    if (json.success && json.data.payment) showQr({ orderId, qr: json.data.payment });
+    if (json.success && json.data.payment) {
+      showQr({
+        orderId,
+        qr: json.data.payment,
+        payment_method: json.data.payment_method,
+        total_amount: json.data.total_amount,
+        deposit_percent: json.data.deposit_percent,
+        deposit_amount: json.data.deposit_amount,
+        cod_amount: json.data.cod_amount
+      });
+    }
     else setTimeout(() => pollOrderOnce(orderId), 2000);
   } catch (e) {}
 }
@@ -1551,7 +1596,13 @@ function openRealtimeQrModal() {
   qrStageReady.classList.add('hidden');
   qrStageSuccess.classList.add('hidden');
   reportPaidBtn.disabled = false;
-  reportPaidBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Tôi Đã Chuyển Khoản';
+  const meta = state.activeOrderMeta;
+  const isCodDeposit = meta?.payment_method === 'COD' && Number(meta?.deposit_amount) > 0;
+  reportPaidBtn.innerHTML = isCodDeposit
+    ? '<i class="fa-solid fa-paper-plane"></i> Tôi Đã Chuyển Cọc 5%'
+    : '<i class="fa-solid fa-paper-plane"></i> Tôi Đã Chuyển Khoản';
+  const successTitle = qrStageSuccess?.querySelector('.success-title');
+  if (successTitle) successTitle.innerText = isCodDeposit ? 'Xác Nhận Cọc 5% Thành Công!' : 'Thanh Toán Thành Công!';
   qrModal.classList.add('open');
 }
 
@@ -1588,6 +1639,39 @@ function showQr(data) {
   document.getElementById('qrHmCode').innerText = data.orderId;
 
   const qr = data.qr;
+  const meta = { ...(state.activeOrderMeta || {}), ...data };
+  const isCodDeposit = meta.payment_method === 'COD' && Number(meta.deposit_amount || qr.amount) > 0 && Number(meta.total_amount || 0) > Number(qr.amount);
+  const modeBadge = document.getElementById('qrModeBadge');
+  const codBreakdown = document.getElementById('qrCodBreakdown');
+  const alertText = document.getElementById('qrAlertText');
+
+  if (modeBadge) modeBadge.hidden = !isCodDeposit;
+  if (codBreakdown) {
+    if (isCodDeposit) {
+      const totalAmt = Number(meta.total_amount) || 0;
+      const depAmt = Number(meta.deposit_amount || qr.amount) || 0;
+      const remAmt = meta.cod_amount != null ? Number(meta.cod_amount) : Math.max(0, totalAmt - depAmt);
+      const pct = Number(meta.deposit_percent) || 5;
+      codBreakdown.hidden = false;
+      codBreakdown.innerHTML = `
+        <div class="qr-cod-row"><span>Tổng đơn hàng:</span><strong>${formatPrice(totalAmt)}</strong></div>
+        <div class="qr-cod-row is-deposit"><span>Cọc trước (${pct}%) để xác nhận đơn:</span><strong>${formatPrice(depAmt)}</strong></div>
+        <div class="qr-cod-row"><span>Thanh toán khi nhận hàng:</span><strong>${formatPrice(remAmt)}</strong></div>
+      `;
+    } else {
+      codBreakdown.hidden = true;
+      codBreakdown.innerHTML = '';
+    }
+  }
+  if (alertText) {
+    alertText.innerHTML = isCodDeposit
+      ? 'Vui lòng chuyển khoản cọc trước 5% theo <strong>chính xác số tiền và nội dung chuyển khoản</strong> để xác nhận đơn COD. Phần còn lại sẽ thanh toán khi nhận hàng.'
+      : 'Vui lòng chuyển <strong>chính xác số tiền và nội dung chuyển khoản</strong>. Đơn hàng được xuất kho ngay khi cửa hàng xác nhận đã nhận tiền.';
+  }
+  if (isCodDeposit && reportPaidBtn && !reportPaidBtn.disabled) {
+    reportPaidBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Tôi Đã Chuyển Cọc 5%';
+  }
+
   document.getElementById('qrImage').src = qr.qr_image_url;
   document.getElementById('qrBankName').innerText = qr.bank_name || '';
   document.getElementById('qrAccountNo').innerText = qr.account_number || '';
@@ -1624,6 +1708,9 @@ socket.on('PAYMENT_CONFIRMED', data => {
   qrStageSuccess.classList.remove('hidden');
   if (state.countdownInterval) clearInterval(state.countdownInterval);
 
+  const isCodDeposit = data.payment_method === 'COD' && Number(data.deposit_amount) > 0;
+  const successTitle = qrStageSuccess?.querySelector('.success-title');
+  if (successTitle) successTitle.innerText = isCodDeposit ? 'Xác Nhận Cọc 5% Thành Công!' : 'Thanh Toán Thành Công!';
   document.getElementById('successOrderId').innerText = data.orderId;
   document.getElementById('successDesc').innerText = data.message;
 
@@ -1710,14 +1797,23 @@ reportPaidBtn.addEventListener('click', async () => {
     const res = await fetch(`/api/orders/${state.activeOrder}/report-paid`, { method: 'POST', headers: { 'X-Order-Key': state.activeOrderKey || '' } });
     const json = await res.json();
     if (!json.success) throw new Error(json.error);
+    const isCodDep = json.data?.payment_method === 'COD' && Number(json.data?.deposit_amount) > 0;
     reportPaidBtn.innerHTML = '<i class="fa-solid fa-hourglass-half"></i> Đang chờ cửa hàng xác nhận';
     const alertText = document.getElementById('qrAlertText');
-    if (alertText) alertText.innerHTML = `Đã ghi nhận thông báo chuyển khoản cho đơn <strong>${esc(state.activeOrder)}</strong>. Màn hình sẽ tự cập nhật khi cửa hàng xác nhận đã nhận tiền – bạn có thể đóng cửa sổ, đơn hàng vẫn được giữ.`;
+    if (alertText) {
+      alertText.innerHTML = isCodDep
+        ? `Đã ghi nhận thông báo chuyển khoản cọc 5% cho đơn <strong>${esc(state.activeOrder)}</strong>. Cửa hàng sẽ xác nhận và xuất kho ngay – bạn có thể đóng cửa sổ hoặc liên hệ <a href="https://zalo.me/0769888839" target="_blank" rel="noopener">Zalo hỗ trợ 0769888839</a>.`
+        : `Đã ghi nhận thông báo chuyển khoản cho đơn <strong>${esc(state.activeOrder)}</strong>. Màn hình sẽ tự cập nhật khi cửa hàng xác nhận đã nhận tiền – bạn có thể đóng cửa sổ, đơn hàng vẫn được giữ.`;
+    }
     state.cart = [];
     updateCartUI();
   } catch (e) {
     uiAlert('Lỗi: ' + e.message);
-    reportPaidBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Tôi Đã Chuyển Khoản';
+    const meta = state.activeOrderMeta;
+    const isCodDep = meta?.payment_method === 'COD' && Number(meta?.deposit_amount) > 0;
+    reportPaidBtn.innerHTML = isCodDep
+      ? '<i class="fa-solid fa-paper-plane"></i> Tôi Đã Chuyển Cọc 5%'
+      : '<i class="fa-solid fa-paper-plane"></i> Tôi Đã Chuyển Khoản';
     reportPaidBtn.disabled = false;
   }
 });
@@ -2256,7 +2352,14 @@ async function trackOrder(id, phone) {
     const json = await (await fetch(`/api/orders/${encodeURIComponent(id.trim().toUpperCase())}/track?phone=${encodeURIComponent(phone)}`)).json();
     if (!json.success) throw new Error(json.error);
     const o = json.data;
-    const [label, color] = STATUS_VI[o.status] || [o.status, '#94a3b8'];
+    let [label, color] = STATUS_VI[o.status] || [o.status, '#94a3b8'];
+    const isCodDeposit = o.payment_method === 'COD' && Number(o.deposit_amount) > 0;
+    if (isCodDeposit) {
+      if (o.status === 'PENDING_PAYMENT') label = `Chờ chuyển cọc ${o.deposit_percent || 5}%`;
+      else if (o.status === 'PAYMENT_REPORTED') label = `Đã báo chuyển cọc ${o.deposit_percent || 5}% – chờ xác nhận`;
+      else if (o.status === 'CONFIRMED') label = `Đã nhận cọc ${o.deposit_percent || 5}% – chờ xuất kho`;
+    }
+    const codRem = o.cod_amount != null ? Number(o.cod_amount) : Math.max(0, (Number(o.total_amount) || 0) - (Number(o.deposit_amount) || 0));
     trackResult.innerHTML = `
       <div class="track-card">
         <div class="flex-between"><strong>Đơn #${esc(o.id)}</strong><span style="color:${color}; font-weight:700;">${esc(label)}</span></div>
@@ -2265,13 +2368,16 @@ async function trackOrder(id, phone) {
         <div class="flex-between"><span>Tạm tính</span><span>${formatPrice(o.subtotal)}</span></div>
         <div class="flex-between"><span>Phí vận chuyển</span><span>${o.shipping_fee ? formatPrice(o.shipping_fee) : 'Miễn phí'}</span></div>
         <div class="flex-between" style="font-size:16px;"><strong>Tổng</strong><strong class="price-highlight">${formatPrice(o.total_amount)}</strong></div>
+        ${isCodDeposit ? `<div class="flex-between" style="font-size:13px;"><span>Cọc trước (${o.deposit_percent || 5}%)</span><strong>${formatPrice(o.deposit_amount)}</strong></div>
+        <div class="flex-between" style="font-size:13px;"><span>Thanh toán khi nhận hàng</span><strong>${formatPrice(codRem)}</strong></div>` : ''}
         <div style="font-size:12px; color:#94a3b8; margin-top:6px;">Giao tới: ${esc(o.address || '')}${o.customer?.ward_name ? `, ${esc(o.customer.ward_name)}` : ''}${o.customer?.province ? `, ${esc(o.customer.province)}` : ''}</div>
-        <div style="font-size:12px; color:#94a3b8;">Thanh toán: ${o.payment_method === 'COD' ? 'khi nhận hàng (COD)' : 'chuyển khoản'}</div>
+        <div style="font-size:12px; color:#94a3b8;">Thanh toán: ${o.payment_method === 'COD' ? (isCodDeposit ? `COD (cọc trước ${o.deposit_percent || 5}%, thu hộ ${formatPrice(codRem)})` : 'khi nhận hàng (COD)') : 'chuyển khoản'}</div>
         ${deliveryBlock(o)}
         ${o.shipping_ref_code ? shipmentBlock(o) : ''}
         ${o.review_url ? `<a class="btn-review-order" href="${esc(o.review_url)}"><i class="fa-solid fa-star"></i> Đánh giá sản phẩm trong đơn</a>` : ''}
         <div style="margin-top:10px; padding-top:10px; border-top:1px dashed rgba(148,163,184,0.2); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;"><span style="font-size:12px; color:#94a3b8;">Nhận mã vận đơn & hành trình tự động qua Zalo:</span><button type="button" class="btn-ghost" style="font-size:12px; padding:6px 10px; color:#38bdf8; border-color:rgba(56,189,248,0.35);" onclick="openZaloBotForOrder('${esc(o.id)}')"><i class="fa-solid fa-bell"></i> Kết nối Zalo Bot (#${esc(o.id)})</button></div>
-        ${o.status === 'PENDING_PAYMENT' && o.payment ? `<button type="button" class="btn-primary-block" style="margin-top:12px;" onclick="resumePayment('${esc(o.id)}')"><i class="fa-solid fa-qrcode"></i> Mở Mã QR Để Thanh Toán</button>` : ''}
+        <div style="margin-top:6px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;"><span style="font-size:12px; color:#94a3b8;">Cần hỗ trợ xử lý đơn hàng:</span><a class="btn-ghost" style="font-size:12px; padding:6px 10px;" href="https://zalo.me/0769888839" target="_blank" rel="noopener"><i class="fa-solid fa-headset"></i> Zalo hỗ trợ: 0769888839</a></div>
+        ${o.status === 'PENDING_PAYMENT' && o.payment ? `<button type="button" class="btn-primary-block" style="margin-top:12px;" onclick="resumePayment('${esc(o.id)}')"><i class="fa-solid fa-qrcode"></i> ${isCodDeposit ? 'Mở Mã QR Để Chuyển Cọc 5%' : 'Mở Mã QR Để Thanh Toán'}</button>` : ''}
       </div>`;
     state.trackedOrder = o;
   } catch (e) {
@@ -2317,12 +2423,21 @@ function resumePayment(orderId) {
   const o = state.trackedOrder;
   if (!o || o.id !== orderId) return;
   trackModal.classList.remove('open');
-  openRealtimeQrModal();
   state.activeOrder = orderId;
   state.activeOrderKey = o.access_key || '';
+  state.activeOrderMeta = o;
+  openRealtimeQrModal();
   socket.emit('join-order', { orderId, key: state.activeOrderKey });
   const remaining = Math.max(60, Math.round((new Date(o.created_at).getTime() + (o.payment.expires_in_seconds || 1800) * 1000 - Date.now()) / 1000));
-  showQr({ orderId, qr: { ...o.payment, expires_in_seconds: remaining } });
+  showQr({
+    orderId,
+    qr: { ...o.payment, expires_in_seconds: remaining },
+    payment_method: o.payment_method,
+    total_amount: o.total_amount,
+    deposit_percent: o.deposit_percent,
+    deposit_amount: o.deposit_amount,
+    cod_amount: o.cod_amount
+  });
 }
 
 document.getElementById('openTrackBtn').addEventListener('click', e => {

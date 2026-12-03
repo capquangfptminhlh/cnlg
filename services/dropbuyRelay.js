@@ -3,6 +3,7 @@ const path = require('path');
 const puppeteer = require('puppeteer-core');
 const vietqrHelper = require('./vietqrHelper');
 const orderStore = require('./orderStore');
+const payments = require('./payments');
 
 const CONFIG_FILE = path.join(__dirname, '..', 'data', 'config.json');
 
@@ -77,9 +78,10 @@ async function processOrderFulfillment(order, io) {
     // Chế độ mô phỏng hoàn hảo / Sandbox để test ngay không cần nạp tiền tài khoản
     await new Promise(r => setTimeout(r, 1200)); // Delay tạo hiệu ứng realtime relay
 
+    const dueAmount = payments.dueAmountForOrder(order);
     const qrData = vietqrHelper.generateVietQR({
       ...requireBank(config),
-      amount: order.total_amount,
+      amount: dueAmount,
       orderCode: orderId,
       description: `HOANGMINH ${orderId}`
     });
@@ -99,13 +101,18 @@ async function processOrderFulfillment(order, io) {
       payment: qrData
     });
 
-    console.log(`[Relay] Đã tạo mã QR VietQR realtime cho #${orderId} (Mã DropBuy: ${dropbuyOrderId})`);
+    console.log(`[Relay] Đã tạo mã QR VietQR realtime cho #${orderId} (${dueAmount.toLocaleString('vi-VN')} đ, Mã DropBuy: ${dropbuyOrderId})`);
 
     // Bắn realtime QR về màn hình hoangminh.com của khách
     if (io) {
       io.to(orderId).emit('ORDER_QR_READY', {
         orderId,
         qr: qrData,
+        payment_method: order.payment_method,
+        total_amount: order.total_amount,
+        deposit_percent: order.deposit_percent || 0,
+        deposit_amount: order.deposit_amount || 0,
+        cod_amount: order.cod_amount ?? (order.payment_method === 'COD' ? Math.max(0, (order.total_amount || 0) - (order.deposit_amount || 0)) : 0),
         message: 'Mã QR thanh toán đã sẵn sàng!'
       });
     }
@@ -232,9 +239,10 @@ async function processOrderFulfillment(order, io) {
 
     // Fallback: Tự động chuyển sang VietQR của shop để khách không bị gián đoạn đơn hàng
     console.log(`[Relay] Chuyển fallback sang VietQR cửa hàng cho #${orderId}`);
+    const dueAmount = payments.dueAmountForOrder(order);
     const qrData = vietqrHelper.generateVietQR({
       ...requireBank(config),
-      amount: order.total_amount,
+      amount: dueAmount,
       orderCode: orderId,
       description: `HOANGMINH ${orderId}`
     });
@@ -255,6 +263,11 @@ async function processOrderFulfillment(order, io) {
       io.to(orderId).emit('ORDER_QR_READY', {
         orderId,
         qr: qrData,
+        payment_method: order.payment_method,
+        total_amount: order.total_amount,
+        deposit_percent: order.deposit_percent || 0,
+        deposit_amount: order.deposit_amount || 0,
+        cod_amount: order.cod_amount ?? (order.payment_method === 'COD' ? Math.max(0, (order.total_amount || 0) - (order.deposit_amount || 0)) : 0),
         message: 'Mã QR thanh toán đã sẵn sàng!'
       });
     }
@@ -272,16 +285,27 @@ function confirmPayment(orderId, io) {
   if (!['PENDING_PAYMENT', 'PAYMENT_REPORTED'].includes(current.status)) {
     throw new Error(`Đơn đang ở trạng thái ${current.status}, không thể xác nhận thanh toán.`);
   }
+  const isCodDeposit = current.payment_method === 'COD' && Number(current.deposit_amount) > 0;
+  const nextStatus = isCodDeposit ? 'CONFIRMED' : 'PAID';
+  const now = new Date().toISOString();
+  const codRemaining = current.cod_amount != null
+    ? Number(current.cod_amount)
+    : Math.max(0, (Number(current.total_amount) || 0) - (Number(current.deposit_amount) || 0));
   const order = orderStore.updateOrder(orderId, {
-    status: 'PAID',
-    paid_at: new Date().toISOString()
+    status: nextStatus,
+    ...(isCodDeposit ? { deposit_paid_at: now, confirmed_at: now } : { paid_at: now })
   });
 
   if (order && io) {
     io.to(orderId).emit('PAYMENT_CONFIRMED', {
       orderId,
-      status: 'PAID',
-      message: 'Thanh toán thành công! Cửa hàng đang tiến hành đóng gói và giao hàng cho bạn.'
+      status: nextStatus,
+      payment_method: order.payment_method,
+      deposit_amount: order.deposit_amount || 0,
+      cod_amount: codRemaining,
+      message: isCodDeposit
+        ? `Đã xác nhận chuyển khoản cọc 5% (${Number(order.deposit_amount).toLocaleString('vi-VN')} đ)! Đơn COD đang được đóng gói và xuất kho; phần còn lại ${codRemaining.toLocaleString('vi-VN')} đ sẽ thanh toán khi nhận hàng.`
+        : 'Thanh toán thành công! Cửa hàng đang tiến hành đóng gói và giao hàng cho bạn.'
     });
   }
 

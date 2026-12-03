@@ -8,6 +8,7 @@ const CARRIERS = {
 };
 
 const money = n => `${Number(n || 0).toLocaleString('vi-VN')}đ`;
+const ORDER_SUPPORT_ZALO = '0769888839';
 // Lý do nội bộ có thể nhắc nguồn hàng → bỏ khỏi tin nhắn
 const safeReason = r => (r && !/drop\s*buy|admin|nội bộ/i.test(r) ? r : null);
 
@@ -27,13 +28,18 @@ function buildCustomerMessage(order, { storeName = 'Hoàng Minh Store', trackUrl
   const c = order.customer || {};
   const greet = `${storeName} xin chào anh/chị ${c.name || ''}`.trim() + '.';
   const items = (order.items || []).map(i => `- ${i.name}${i.variant_name ? ` (${i.variant_name})` : ''} x${i.quantity}`).join('\n');
+  const codRemaining = order.cod_amount != null
+    ? Number(order.cod_amount)
+    : Math.max(0, (Number(order.total_amount) || 0) - (Number(order.deposit_amount) || 0));
   const pay = order.payment_method === 'COD'
-    ? `Tổng thanh toán khi nhận hàng: ${money(order.total_amount)}`
+    ? (Number(order.deposit_amount) > 0
+      ? `Tổng đơn: ${money(order.total_amount)} (đã cọc trước 5%: ${money(order.deposit_amount)}, thanh toán khi nhận hàng: ${money(codRemaining)})`
+      : `Tổng thanh toán khi nhận hàng: ${money(order.total_amount)}`)
     : `Tổng đơn: ${money(order.total_amount)} (đã thanh toán)`;
   const sync = order.dropbuy_sync || {};
   const waybill = sync.shipping_ref_code ? String(sync.shipping_ref_code).split(',')[0].trim() : null;
   const carrier = carrierOf(order);
-  const track = `Tra cứu đơn: ${trackUrl} (nhập số điện thoại đặt hàng)`;
+  const track = `Tra cứu đơn: ${trackUrl} (nhập số điện thoại đặt hàng)\nZalo hỗ trợ đơn hàng: ${ORDER_SUPPORT_ZALO} (https://zalo.me/${ORDER_SUPPORT_ZALO})`;
 
   let stage;
   let body;

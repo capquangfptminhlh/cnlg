@@ -12,6 +12,31 @@ const orderStore = require('./orderStore');
 
 const PAYMENTS_FILE = process.env.HM_PAYMENTS_FILE || path.join(__dirname, '..', 'data', 'payments.json');
 const ORDER_CODE_RE = /HM[0-9A-F]{8}/i;
+const COD_DEPOSIT_PERCENT = 5;
+const ORDER_SUPPORT_ZALO = '0769888839';
+
+function codDepositAmount(totalAmount, percent = COD_DEPOSIT_PERCENT) {
+  const total = Number(totalAmount) || 0;
+  const pct = Number(percent);
+  if (!(total > 0) || !(pct > 0)) return 0;
+  return Math.round(total * pct / 100);
+}
+
+function dueAmountForOrder(order) {
+  if (!order) return 0;
+  if (order.payment_method === 'COD' && Number(order.deposit_amount) > 0) {
+    return Number(order.deposit_amount);
+  }
+  return Number(order.total_amount) || 0;
+}
+
+function isOrderPaymentSettled(order) {
+  if (!order) return false;
+  if (order.payment_method === 'COD' && Number(order.deposit_amount) > 0) {
+    return ['CONFIRMED', 'PAID', 'PROCESSING', 'COMPLETED'].includes(order.status);
+  }
+  return ['PAID', 'PROCESSING', 'COMPLETED'].includes(order.status);
+}
 
 function readLog() {
   try {
@@ -59,23 +84,24 @@ function handleTransaction(tx, { confirm, onIssue, onConfirmed } = {}) {
   const order = code ? orderStore.getOrderById(code) : null;
   entry.order_id = order?.id || code;
 
+  const dueAmount = dueAmountForOrder(order);
   if (!order) {
     entry.result = 'UNMATCHED';
     entry.note = code ? `Không có đơn ${code}` : 'Nội dung chuyển khoản không chứa mã đơn';
-  } else if (['PAID', 'PROCESSING', 'COMPLETED'].includes(order.status)) {
+  } else if (isOrderPaymentSettled(order)) {
     entry.result = 'ALREADY_PAID';
     entry.note = 'Đơn đã thanh toán trước đó – có thể khách chuyển 2 lần';
   } else if (order.status === 'CANCELLED') {
     entry.result = 'ORDER_CANCELLED';
     entry.note = 'Tiền về sau khi đơn đã huỷ – cần liên hệ khách để giao lại hoặc hoàn tiền';
     orderStore.updateOrder(order.id, { needs_attention: true, late_payment: { amount: tx.amount, tx_id: tx.tx_id, at: entry.received_at } });
-  } else if (tx.amount < order.total_amount) {
+  } else if (tx.amount < dueAmount) {
     entry.result = 'UNDERPAID';
-    entry.note = `Thiếu ${(order.total_amount - tx.amount).toLocaleString('vi-VN')} đ`;
+    entry.note = `Thiếu ${(dueAmount - tx.amount).toLocaleString('vi-VN')} đ`;
     const paidSoFar = (order.bank_received || 0) + tx.amount;
     orderStore.updateOrder(order.id, { needs_attention: true, bank_received: paidSoFar });
-    // Khách chuyển nhiều lần đủ tổng tiền → xác nhận
-    if (paidSoFar >= order.total_amount && confirm) {
+    // Khách chuyển nhiều lần đủ tiền cần chuyển (100% hoặc cọc 5% COD) → xác nhận
+    if (paidSoFar >= dueAmount && confirm) {
       confirm(order.id, { via: tx.provider, tx_id: tx.tx_id, amount: paidSoFar });
       entry.result = 'CONFIRMED_MULTI';
       entry.note = 'Đủ tiền sau nhiều lần chuyển';
@@ -83,7 +109,7 @@ function handleTransaction(tx, { confirm, onIssue, onConfirmed } = {}) {
   } else {
     if (confirm) confirm(order.id, { via: tx.provider, tx_id: tx.tx_id, amount: tx.amount });
     entry.result = 'CONFIRMED';
-    if (tx.amount > order.total_amount) entry.note = `Thừa ${(tx.amount - order.total_amount).toLocaleString('vi-VN')} đ`;
+    if (tx.amount > dueAmount) entry.note = `Thừa ${(tx.amount - dueAmount).toLocaleString('vi-VN')} đ`;
   }
 
   log.unshift(entry);
@@ -97,4 +123,16 @@ function recentPayments(limit = 50) {
   return readLog().slice(0, limit);
 }
 
-module.exports = { fromSepay, fromCasso, handleTransaction, recentPayments, safeEqual, ORDER_CODE_RE };
+module.exports = {
+  fromSepay,
+  fromCasso,
+  handleTransaction,
+  recentPayments,
+  safeEqual,
+  ORDER_CODE_RE,
+  COD_DEPOSIT_PERCENT,
+  ORDER_SUPPORT_ZALO,
+  codDepositAmount,
+  dueAmountForOrder,
+  isOrderPaymentSettled
+};

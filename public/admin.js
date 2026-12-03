@@ -80,14 +80,24 @@ async function adminFetch(url, opts = {}, retry = true) {
 }
 
 const STATUS_LABEL = {
-  CONFIRMED: ['pending', 'COD – CHỜ ĐẶT KHO'],
+  CONFIRMED: ['pending', 'COD – CHỜ XỬ LÝ'],
   PENDING_PAYMENT: ['pending', 'CHỜ THANH TOÁN'],
   PAYMENT_REPORTED: ['reported', 'KHÁCH BÁO ĐÃ CK'],
   PAID: ['paid', 'ĐÃ THANH TOÁN'],
   PROCESSING: ['paid', 'ĐANG XỬ LÝ'],
-  COMPLETED: ['paid', 'HOÀN TẤT'],
+  COMPLETED: ['paid', 'ĐÃ HOÀN THÀNH'],
   CANCELLED: ['cancelled', 'ĐÃ HUỶ']
 };
+
+const ORDER_STATUS_OPTIONS = [
+  ['PENDING_PAYMENT', 'Chờ thanh toán / chờ cọc'],
+  ['PAYMENT_REPORTED', 'Khách báo đã chuyển khoản'],
+  ['CONFIRMED', 'Đã xác nhận COD'],
+  ['PAID', 'Đã thanh toán'],
+  ['PROCESSING', 'Đang xử lý đơn hàng'],
+  ['COMPLETED', 'Đơn hàng đã hoàn thành'],
+  ['CANCELLED', 'Huỷ đơn hàng']
+];
 
 async function loadData() {
   // Load stats & config
@@ -485,9 +495,15 @@ function renderOrders(orders) {
   }
 
   ordersTableBody.innerHTML = orders.map(o => {
-    const [cls, label] = STATUS_LABEL[o.status] || ['pending', o.status];
+    let [cls, label] = STATUS_LABEL[o.status] || ['pending', o.status];
+    const isCodDeposit = o.payment_method === 'COD' && Number(o.deposit_amount) > 0;
+    if (isCodDeposit) {
+      if (o.status === 'PENDING_PAYMENT') label = `CHỜ CỌC ${o.deposit_percent || 5}% COD`;
+      else if (o.status === 'PAYMENT_REPORTED') label = `KHÁCH BÁO CỌC ${o.deposit_percent || 5}%`;
+      else if (o.status === 'CONFIRMED') label = `ĐÃ CỌC ${o.deposit_percent || 5}% – CHỜ XỬ LÝ`;
+    }
     const cost = (o.items || []).reduce((s, i) => s + (i.dropbuy_cost || 0) * i.quantity, 0);
-    const canConfirm = o.payment_method !== 'COD' && ['PENDING_PAYMENT', 'PAYMENT_REPORTED'].includes(o.status);
+    const canConfirm = ['PENDING_PAYMENT', 'PAYMENT_REPORTED'].includes(o.status);
     const ds = o.dropbuy_sync || {};
     const dbCode = (ds.orders || []).map(x => x.code).filter(Boolean).join(', ') || ds.order_code || '';
     const dbChip = dbCode
@@ -530,46 +546,46 @@ function renderOrders(orders) {
       ? parcels.map(sh => `<div class="ord-parcel"><div class="ord-parcel-head">Kiện ${sh.no} · ${esc(parcelLabel(sh.key))} · ship ${sh.fee ? formatPrice(sh.fee) : 'miễn phí'}</div>${(o.items || []).filter(i => (i.shipment_no || 1) === sh.no).map(itemRow).join('')}</div>`).join('')
       : (o.items || []).map(itemRow).join('');
 
-    let actions;
+    const coreButtons = `<div class="ord-action-group">
+      ${o.status !== 'PROCESSING' ? `<button type="button" class="btn-ord-process btn-sm" onclick="setOrderStatus('${esc(o.id)}', 'PROCESSING')"><i class="fa-solid fa-gears"></i> Xử lý đơn hàng</button>` : ''}
+      ${o.status !== 'COMPLETED' ? `<button type="button" class="btn-ord-complete btn-sm" onclick="setOrderStatus('${esc(o.id)}', 'COMPLETED')"><i class="fa-solid fa-circle-check"></i> Đơn hàng đã hoàn thành</button>` : ''}
+      ${o.status !== 'CANCELLED' ? `<button type="button" class="btn-ord-cancel btn-sm" onclick="setOrderStatus('${esc(o.id)}', 'CANCELLED')"><i class="fa-solid fa-ban"></i> Huỷ đơn hàng</button>` : ''}
+    </div>`;
+
+    let extraActions = '';
     if (canConfirm) {
-      actions = `<div class="ord-action-group">
-        <button class="btn-check-paid btn-sm" onclick="confirmOrder('${esc(o.id)}')"><i class="fa-solid fa-check"></i> Đã nhận tiền</button>
-        <button class="btn-ghost btn-sm" onclick="setOrderStatus('${esc(o.id)}', 'CANCELLED')">Huỷ</button>
+      extraActions = `<div class="ord-action-group">
+        <button type="button" class="btn-check-paid btn-sm" onclick="confirmOrder('${esc(o.id)}')"><i class="fa-solid fa-check"></i> ${isCodDeposit ? `Đã nhận cọc ${o.deposit_percent || 5}%` : 'Đã nhận tiền'}</button>
       </div>`;
     } else if (readyForKho) {
       const locked = ['SUBMITTING', 'SUBMIT_UNKNOWN'].includes(ds.status);
-      actions = `<div class="ord-action-group">
-          <button class="btn-check-paid btn-sm" onclick="copyReceiver('${esc(o.id)}')"><i class="fa-regular fa-copy"></i> Sao chép ĐC</button>
-          <button class="btn-ghost btn-sm" onclick="attachDropbuyCode('${esc(o.id)}')"><i class="fa-solid fa-hashtag"></i> Nhập mã kho</button>
+      extraActions = `<div class="ord-action-group">
+          <button type="button" class="btn-check-paid btn-sm" onclick="copyReceiver('${esc(o.id)}')"><i class="fa-regular fa-copy"></i> Sao chép ĐC</button>
+          <button type="button" class="btn-ghost btn-sm" onclick="attachDropbuyCode('${esc(o.id)}')"><i class="fa-solid fa-hashtag"></i> Nhập mã kho</button>
         </div>
         <details style="font-size:11.5px; width:100%;">
-          <summary style="cursor:pointer; color:#ea580c; font-weight:500; user-select:none;">Đặt tự động / chi tiết COD</summary>
+          <summary style="cursor:pointer; color:#ea580c; font-weight:500; user-select:none;">Đặt tự động / chi tiết kho</summary>
           <div style="margin-top:6px; display:flex; flex-direction:column; gap:6px;">
             ${staffBox(o)}
             <div class="ord-action-group">
-              <button class="btn-ghost btn-sm" onclick="pushToDropbuyCart('${esc(o.id)}')"><i class="fa-solid fa-cart-arrow-down"></i> Vào giỏ kho</button>
-              ${locked ? '' : `<button class="btn-primary btn-sm" onclick="placeOnDropbuy('${esc(o.id)}')"><i class="fa-solid fa-bolt"></i> Đặt hộ ngay</button>`}
-              ${o.payment_method === 'COD' ? `<button class="btn-ghost btn-sm" onclick="setOrderStatus('${esc(o.id)}', 'CANCELLED')">Huỷ đơn</button>` : ''}
+              <button type="button" class="btn-ghost btn-sm" onclick="pushToDropbuyCart('${esc(o.id)}')"><i class="fa-solid fa-cart-arrow-down"></i> Vào giỏ kho</button>
+              ${locked ? '' : `<button type="button" class="btn-primary btn-sm" onclick="placeOnDropbuy('${esc(o.id)}')"><i class="fa-solid fa-bolt"></i> Đặt hộ ngay</button>`}
             </div>
           </div>
         </details>`;
     } else if (o.status === 'PROCESSING') {
-      actions = `${o.dropbuy_sync?.problem ? `<div style="font-size:11.5px; color:#dc2626;">⚠ ${esc(o.dropbuy_sync.problem)}</div>` : ''}
-        <div class="ord-action-group">
-          <button class="btn-check-paid btn-sm" onclick="setOrderStatus('${esc(o.id)}', 'COMPLETED')"><i class="fa-solid fa-check"></i> Đã giao xong</button>
-          ${(ds.orders || []).length || ds.order_id ? `<button class="btn-ghost btn-sm" onclick="cancelOnDropbuy('${esc(o.id)}')">Huỷ trên kho</button>` : ''}
-        </div>`;
-    } else if (o.status === 'CANCELLED') {
-      actions = '<span style="color:#64748b; font-size:12px;"><i class="fa-solid fa-ban"></i> Đã đóng đơn</span>';
-    } else {
-      actions = `<span style="color:#059669; font-size:12px; font-weight:600;"><i class="fa-solid fa-circle-check"></i> ${label}</span>`;
+      extraActions = `${o.dropbuy_sync?.problem ? `<div style="font-size:11.5px; color:#dc2626;">⚠ ${esc(o.dropbuy_sync.problem)}</div>` : ''}
+        ${(ds.orders || []).length || ds.order_id ? `<div class="ord-action-group"><button type="button" class="btn-ghost btn-sm" onclick="cancelOnDropbuy('${esc(o.id)}')">Huỷ trên kho</button></div>` : ''}`;
     }
+
+    const actions = `${extraActions}${coreButtons}`;
+    const statusSelectHtml = `<select class="ord-status-select" data-cur="${esc(o.status)}" aria-label="Tình trạng đơn #${esc(o.id)}" onchange="handleOrderStatusSelect('${esc(o.id)}', this)">${ORDER_STATUS_OPTIONS.map(([val, txt]) => `<option value="${val}"${o.status === val ? ' selected' : ''}>${txt}</option>`).join('')}</select>`;
 
     const grossProfit = (o.subtotal ?? o.total_amount) - cost;
 
     return `
     <tr>
-      <td data-label="Đơn hàng">
+      <td data-label="Thông tin đơn hàng">
         <div class="ord-id-code">#${esc(o.id)}</div>
         <div class="ord-time">${timeStr}</div>
         ${dbChip}
@@ -594,21 +610,24 @@ function renderOrders(orders) {
       </td>
       <td data-label="Thanh toán" style="white-space:nowrap;">
         <div class="ord-total-val">${formatPrice(o.total_amount)}</div>
-        <span class="ord-pay-badge ${o.payment_method === 'COD' ? 'cod' : 'bank'}">${o.payment_method === 'COD' ? 'COD · Thu hộ' : 'Chuyển khoản'}</span>
+        <span class="ord-pay-badge ${o.payment_method === 'COD' ? 'cod' : 'bank'}">${o.payment_method === 'COD' ? (isCodDeposit ? `COD · Cọc ${o.deposit_percent || 5}%` : 'COD · Thu hộ') : 'Chuyển khoản'}</span>
+        ${isCodDeposit ? `<div style="font-size:11.5px; color:#c2410c; margin-top:4px; font-weight:600;" class="num">Cọc ${o.deposit_percent || 5}%: ${formatPrice(o.deposit_amount)}</div><div style="font-size:11.5px; color:#0f172a;" class="num">Thu hộ COD: ${formatPrice(codToCollect(o))}</div>` : ''}
         ${ds.spend ? `<div style="font-size:11.5px; color:#64748b; margin-top:4px;" class="num">Quỹ kho: -${formatPrice(ds.spend)}</div><div style="font-size:11.5px; color:#059669; font-weight:600;" class="num">Lãi ròng: ${formatPrice(o.total_amount - ds.spend)}</div>` : ''}
         ${o.payment_via ? `<div style="font-size:11px; color:#059669; margin-top:3px;">✓ ${o.payment_via === 'admin' ? 'Xác nhận tay' : `Tự động (${esc(o.payment_via)})`}</div>` : ''}
         ${o.late_payment ? `<div style="font-size:11px; color:#dc2626; margin-top:3px;">⚠ Tiền về sau huỷ: ${formatPrice(o.late_payment.amount)}</div>` : ''}
       </td>
-      <td data-label="Trạng thái">
+      <td data-label="Tình trạng đơn hàng">
         <div style="display:flex; flex-direction:column; align-items:flex-start; gap:5px;">
           ${o.is_test ? '<span class="status-pill cancelled">Đơn thử</span>' : ''}
-          <span class="status-pill ${cls}">${label}</span>
+          <span class="status-pill ${cls}">${esc(label)}</span>
+          ${o.status !== 'PROCESSING' ? `<button type="button" class="btn-ord-process btn-sm" onclick="setOrderStatus('${esc(o.id)}', 'PROCESSING')"><i class="fa-solid fa-play"></i> Xử lý</button>` : ''}
+          ${statusSelectHtml}
           ${syncHint}
           ${o.needs_attention && o.status === 'PAYMENT_REPORTED' ? '<span style="font-size:11.5px; color:#dc2626; font-weight:500;">⚠ Báo CK lâu – cần đối soát</span>' : ''}
           ${o.cancel_reason ? `<span style="font-size:11.5px; color:#64748b; max-width:165px;">${esc(o.cancel_reason)}</span>` : ''}
         </div>
       </td>
-      <td data-label="Thao tác">
+      <td data-label="Xử lý đơn hàng">
         <div class="ord-actions-col">
           ${actions}
           <div class="ord-sub-links">
@@ -698,9 +717,11 @@ async function attachDropbuyCode(orderId) {
   }
 }
 
-// Số tiền nhân viên nhập ô "Thu hộ (COD)" trên DropBuy: đơn COD = tổng khách trả; đơn đã chuyển khoản = 0
+// Số tiền nhân viên nhập ô "Thu hộ (COD)" trên DropBuy: đơn COD = tổng khách trả trừ phần đã cọc trước (nếu có); đơn đã chuyển khoản = 0
 function codToCollect(o) {
-  return o.payment_method === 'COD' ? (o.total_amount || 0) : 0;
+  if (o.payment_method !== 'COD') return 0;
+  if (o.cod_amount != null) return Number(o.cod_amount);
+  return Math.max(0, (Number(o.total_amount) || 0) - (Number(o.deposit_amount) || 0));
 }
 
 /** Khung tóm tắt để nhân viên đặt đơn dropship trên DropBuy */
@@ -741,23 +762,41 @@ function copyReceiver(orderId, silent = false) {
 }
 
 async function setOrderStatus(orderId, status) {
-  if (status === 'CANCELLED' && !await uiConfirm(`Huỷ đơn #${orderId}?`)) return;
+  const cur = lastOrders.find(x => x.id === orderId);
+  if (status === 'CANCELLED' && !await uiConfirm(`Huỷ đơn hàng #${orderId}?`)) return false;
+  if (status === 'COMPLETED' && cur?.status !== 'PROCESSING' && !await uiConfirm(`Đánh dấu đơn #${orderId} ĐÃ HOÀN THÀNH?`)) return false;
+  if (status === 'PROCESSING' && ['PENDING_PAYMENT', 'PAYMENT_REPORTED'].includes(cur?.status) && !await uiConfirm(`Đơn #${orderId} đang chờ thanh toán/cọc. Chuyển sang ĐANG XỬ LÝ?`)) return false;
   try {
     const json = await (await adminFetch(`/api/admin/orders/${orderId}/status`, { method: 'POST', body: JSON.stringify({ status }) })).json();
     if (!json.success) throw new Error(json.error);
     loadData();
+    return true;
   } catch (e) {
     uiAlert('Lỗi: ' + e.message);
+    return false;
   }
+}
+
+async function handleOrderStatusSelect(orderId, selectEl) {
+  const next = selectEl.value;
+  const prev = selectEl.dataset.cur || '';
+  if (!next || next === prev) return;
+  const ok = await setOrderStatus(orderId, next);
+  if (!ok) selectEl.value = prev;
 }
 
 async function confirmOrder(orderId) {
   try {
-    if (!await uiConfirm(`Xác nhận đã nhận đủ tiền cho đơn #${orderId}? (kiểm tra sao kê ngân hàng trước)`)) return;
+    const cur = lastOrders.find(x => x.id === orderId);
+    const isCodDep = cur?.payment_method === 'COD' && Number(cur?.deposit_amount) > 0;
+    const ask = isCodDep
+      ? `Xác nhận đã nhận đủ tiền cọc ${cur.deposit_percent || 5}% (${formatPrice(cur.deposit_amount)}) cho đơn COD #${orderId}? (kiểm tra sao kê ngân hàng trước)`
+      : `Xác nhận đã nhận đủ tiền cho đơn #${orderId}? (kiểm tra sao kê ngân hàng trước)`;
+    if (!await uiConfirm(ask)) return;
     const res = await adminFetch(`/api/orders/${orderId}/confirm-payment`, { method: 'POST' });
     const json = await res.json();
     if (json.success) {
-      uiAlert(`Đã xác nhận thanh toán đơn #${orderId}! Sự kiện realtime đã được bắn tới khách hàng.`);
+      uiAlert(`Đã xác nhận ${isCodDep ? 'tiền cọc 5%' : 'thanh toán'} đơn #${orderId}! Sự kiện realtime đã được bắn tới khách hàng.`);
       loadData();
     } else {
       uiAlert('Lỗi: ' + json.error);
@@ -1574,6 +1613,8 @@ async function loadAutoOrder() {
     const saved = d.paymentsSaved || {};
     document.getElementById('payCod').checked = saved.cod?.enabled !== false;
     document.getElementById('payCodMax').value = d.payments.cod.maxTotal;
+    const codDepEl = document.getElementById('payCodDeposit');
+    if (codDepEl) codDepEl.value = d.payments.cod.depositPercent ?? 5;
     document.getElementById('payBank').checked = saved.bank?.enabled !== false;
     document.getElementById('payBankNote').innerText = d.bankReady ? '' : 'Chưa có số tài khoản – khách sẽ không thấy lựa chọn này.';
     const st = document.getElementById('autoOrderStatus');
@@ -1606,7 +1647,11 @@ document.getElementById('saveAutoOrderBtn').addEventListener('click', async () =
       lowBalanceAlert: Number(document.getElementById('aoLowBalance').value)
     },
     payments: {
-      cod: { enabled: document.getElementById('payCod').checked, maxTotal: Number(document.getElementById('payCodMax').value) },
+      cod: {
+        enabled: document.getElementById('payCod').checked,
+        maxTotal: Number(document.getElementById('payCodMax').value),
+        depositPercent: document.getElementById('payCodDeposit') ? Number(document.getElementById('payCodDeposit').value) : 5
+      },
       bank: { enabled: document.getElementById('payBank').checked }
     }
   };

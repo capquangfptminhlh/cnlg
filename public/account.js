@@ -162,7 +162,14 @@
   }
 
   function orderCard(o) {
-    const [label, color] = (typeof STATUS_VI !== 'undefined' && STATUS_VI[o.status]) || [o.status, '#64748b'];
+    let [label, color] = (typeof STATUS_VI !== 'undefined' && STATUS_VI[o.status]) || [o.status, '#64748b'];
+    const isCodDeposit = o.payment_method === 'COD' && Number(o.deposit_amount) > 0;
+    if (isCodDeposit) {
+      if (o.status === 'PENDING_PAYMENT') label = `Chờ chuyển cọc ${o.deposit_percent || 5}%`;
+      else if (o.status === 'PAYMENT_REPORTED') label = `Đã báo chuyển cọc ${o.deposit_percent || 5}%`;
+      else if (o.status === 'CONFIRMED') label = `Đã nhận cọc ${o.deposit_percent || 5}% – chờ xuất kho`;
+    }
+    const codRem = o.cod_amount != null ? Number(o.cod_amount) : Math.max(0, (Number(o.total_amount) || 0) - (Number(o.deposit_amount) || 0));
     const count = o.items.reduce((s, i) => s + i.quantity, 0);
     const items = o.items.map(i => `<div class="acct-oi"><span>${esc(i.name)}${i.variant_name ? ` <em>[${esc(i.variant_name)}]</em>` : ''} × ${i.quantity}</span><span>${money(i.price * i.quantity)}</span></div>`).join('');
     // Dùng lại khối ngày giao + mã vận đơn của trang tra cứu đơn (app.js)
@@ -177,10 +184,12 @@
       <div class="acct-obody">
         ${items}
         <div class="acct-oi"><span>Phí vận chuyển</span><span>${o.shipping_fee ? money(o.shipping_fee) : 'Miễn phí'}</span></div>
-        <div class="acct-oi acct-ometa"><span>${o.payment_method === 'COD' ? 'Thanh toán khi nhận hàng' : 'Chuyển khoản'}${o.price_tier === 'wholesale' ? ' · giá sỉ' : o.price_tier === 'retail' ? ' · giá lẻ' : ''}</span><span>Giao tới: ${esc([o.address, o.customer?.ward_name, o.customer?.province].filter(Boolean).join(', '))}</span></div>
+        ${isCodDeposit ? `<div class="acct-oi"><span>Cọc trước (${o.deposit_percent || 5}%)</span><strong>${money(o.deposit_amount)}</strong></div>
+        <div class="acct-oi"><span>Thanh toán khi nhận hàng</span><strong>${money(codRem)}</strong></div>` : ''}
+        <div class="acct-oi acct-ometa"><span>${o.payment_method === 'COD' ? (isCodDeposit ? `COD (cọc ${o.deposit_percent || 5}%, thu hộ ${money(codRem)})` : 'Thanh toán khi nhận hàng') : 'Chuyển khoản'}${o.price_tier === 'wholesale' ? ' · giá sỉ' : o.price_tier === 'retail' ? ' · giá lẻ' : ''}</span><span>Giao tới: ${esc([o.address, o.customer?.ward_name, o.customer?.province].filter(Boolean).join(', '))}</span></div>
         ${o.cancel_reason ? `<div class="acct-oi acct-ometa"><span>Lý do huỷ: ${esc(o.cancel_reason)}</span></div>` : ''}
         ${track}
-        <div class="acct-oactions">${o.status === 'COMPLETED' && o.access_key ? `<a class="btn-ghost" href="/danh-gia/${encodeURIComponent(o.id)}?k=${encodeURIComponent(o.access_key)}"><i class="fa-solid fa-star"></i> Đánh giá</a>` : ''}<button type="button" class="btn-primary" data-reorder="${esc(o.id)}"><i class="fa-solid fa-rotate-right"></i> Mua lại đơn này</button></div>
+        <div class="acct-oactions"><a class="btn-ghost" href="https://zalo.me/0769888839" target="_blank" rel="noopener"><i class="fa-solid fa-headset"></i> Zalo hỗ trợ: 0769888839</a>${o.status === 'COMPLETED' && o.access_key ? `<a class="btn-ghost" href="/danh-gia/${encodeURIComponent(o.id)}?k=${encodeURIComponent(o.access_key)}"><i class="fa-solid fa-star"></i> Đánh giá</a>` : ''}<button type="button" class="btn-primary" data-reorder="${esc(o.id)}"><i class="fa-solid fa-rotate-right"></i> Mua lại đơn này</button></div>
       </div>
     </details>`;
   }

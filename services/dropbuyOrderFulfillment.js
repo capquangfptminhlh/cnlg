@@ -80,7 +80,7 @@ function spentToday(orders = orderStore.getOrders()) {
   }, 0);
 }
 
-/** Chia tiền thu hộ theo từng kho: tiền hàng của kho đó + toàn bộ phí ship khách trả cộng vào kho đầu tiên */
+/** Chia tiền thu hộ theo từng kho: tiền hàng của kho đó + toàn bộ phí ship khách trả cộng vào kho đầu tiên, trừ phần đã cọc trước (nếu có) */
 function codPerDepot(order, depots) {
   if (order.payment_method !== 'COD') return depots.map(() => 0);
   const byVariation = new Map((order.items || []).map(i => [i.variation_id, i]));
@@ -89,8 +89,22 @@ function codPerDepot(order, depots) {
     return s + (it ? it.price * it.quantity : 0);
   }, 0));
   if (cods.length) cods[0] += order.shipping_fee || 0;
-  const diff = (order.total_amount || 0) - cods.reduce((a, b) => a + b, 0);
-  if (cods.length) cods[0] += diff; // làm tròn để tổng COD = đúng số khách phải trả
+  const targetCod = order.cod_amount != null
+    ? Number(order.cod_amount)
+    : Math.max(0, (order.total_amount || 0) - (Number(order.deposit_amount) || 0));
+  const diff = targetCod - cods.reduce((a, b) => a + b, 0);
+  if (cods.length && diff !== 0) {
+    if (diff > 0) {
+      cods[0] += diff;
+    } else {
+      let rem = -diff;
+      for (let k = 0; k < cods.length && rem > 0; k++) {
+        const take = Math.min(cods[k], rem);
+        cods[k] -= take;
+        rem -= take;
+      }
+    }
+  }
   return cods;
 }
 
@@ -196,8 +210,9 @@ async function placeOrderOnDropbuy(orderId, io, { manual = false } = {}) {
         ordered_at: now,
         problem: unpaid.length ? `Đơn DropBuy chưa thanh toán (${unpaid.map(x => x.code).join(', ')}) – vào DropBuy thanh toán.` : null
       }, { status: 'PROCESSING', processing_at: now, needs_attention: unpaid.length > 0 });
+      const codRemaining = order.cod_amount != null ? Number(order.cod_amount) : Math.max(0, (order.total_amount || 0) - (Number(order.deposit_amount) || 0));
       emit(io, updated, 'PROCESSING', 'Kho đã nhận đơn và đang chuẩn bị hàng.');
-      notify.info(`✅ Đã đặt DropBuy cho đơn ${orderId}: ${list.map(x => x.code).join(', ')} – trừ quỹ ${spend.toLocaleString('vi-VN')} đ${order.payment_method === 'COD' ? `, thu hộ ${(order.total_amount || 0).toLocaleString('vi-VN')} đ` : ''}.`);
+      notify.info(`✅ Đã đặt DropBuy cho đơn ${orderId}: ${list.map(x => x.code).join(', ')} – trừ quỹ ${spend.toLocaleString('vi-VN')} đ${order.payment_method === 'COD' ? `, thu hộ ${codRemaining.toLocaleString('vi-VN')} đ` : ''}.`);
       return { success: true, orders: list, spend, goods_cost: goods, ship_cost: shipCost };
     } catch (err) {
       // Đã gửi mà không rõ kết quả (mạng/timeout) → không đoán, bắt admin kiểm tra trên DropBuy

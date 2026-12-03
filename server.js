@@ -1001,6 +1001,9 @@ const cleanText = t => (t ? stripSupplierText(String(t)).trim() || null : null);
 const publicTracking = t => (t ? { status: cleanText(t.status), location: cleanText(t.location), updated_at: t.updated_at || null, expected_delivery: cleanText(t.expected_delivery) } : null);
 
 function publicOrder(o) {
+  const isCod = o.payment_method === 'COD';
+  const depositAmount = Number(o.deposit_amount) > 0 ? Number(o.deposit_amount) : 0;
+  const codAmount = isCod ? (o.cod_amount != null ? Number(o.cod_amount) : Math.max(0, (Number(o.total_amount) || 0) - depositAmount)) : 0;
   return {
     id: o.id,
     status: o.status,
@@ -1014,6 +1017,11 @@ function publicOrder(o) {
     customer: { name: o.customer?.name, phone: maskPhone(o.customer?.phone), province: o.customer?.province || null, ward_name: o.customer?.ward_name || null },
     payment: o.payment,
     payment_method: o.payment_method || 'BANK',
+    deposit_percent: Number(o.deposit_percent) || 0,
+    deposit_amount: depositAmount,
+    cod_amount: codAmount,
+    deposit_paid_at: o.deposit_paid_at || null,
+    confirmed_at: o.confirmed_at || null,
     shipping_ref_code: o.dropbuy_sync?.shipping_ref_code || null,
     shipping_carrier: o.dropbuy_sync?.carrier || null,
     // Trước khi ĐVVC nhận hàng: ước tính lúc đặt; sau đó: ngày giao dự kiến + vị trí thật từ hành trình vận đơn
@@ -1031,8 +1039,8 @@ function redactConfig(cfg) {
   return out;
 }
 
-/** Hình thức thanh toán khách được chọn. COD: shipper thu hộ, DropBuy trả lại quỹ. BANK: khách chuyển khoản cho shop. */
-const PAYMENT_DEFAULTS = { cod: { enabled: true, maxTotal: 5000000 }, bank: { enabled: true } };
+/** Hình thức thanh toán khách được chọn. COD: chuyển trước cọc (mặc định 5%), shipper thu phần còn lại. BANK: chuyển khoản 100%. */
+const PAYMENT_DEFAULTS = { cod: { enabled: true, maxTotal: 5000000, depositPercent: payments.COD_DEPOSIT_PERCENT }, bank: { enabled: true } };
 function bankReady(cfg) {
   const b = cfg.bank || {};
   return /^\d{6}$/.test(String(b.bankId || '')) && /^\d{4,20}$/.test(String(b.accountNo || '')) && !!b.accountName;
@@ -1040,8 +1048,14 @@ function bankReady(cfg) {
 function paymentOptions(cfg = readConfig()) {
   const p = cfg.payments || {};
   const codMax = Number(p.cod?.maxTotal);
+  const rawPct = p.cod?.depositPercent;
+  const depositPercent = rawPct == null ? PAYMENT_DEFAULTS.cod.depositPercent : Math.max(0, Math.min(100, Number(rawPct) || 0));
   return {
-    cod: { enabled: p.cod?.enabled !== false, maxTotal: Number.isFinite(codMax) && codMax > 0 ? codMax : PAYMENT_DEFAULTS.cod.maxTotal },
+    cod: {
+      enabled: p.cod?.enabled !== false,
+      maxTotal: Number.isFinite(codMax) && codMax > 0 ? codMax : PAYMENT_DEFAULTS.cod.maxTotal,
+      depositPercent
+    },
     bank: { enabled: p.bank?.enabled !== false && bankReady(cfg) }
   };
 }
@@ -1962,6 +1976,14 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
       return res.status(400).json({ success: false, error: msg });
     }
 
+    const cfg = readConfig();
+    const depositPercent = paymentMethod === 'COD' ? payOpts.cod.depositPercent : 0;
+    const depositAmount = paymentMethod === 'COD' && depositPercent > 0 ? payments.codDepositAmount(total_amount, depositPercent) : 0;
+    const codAmount = paymentMethod === 'COD' ? Math.max(0, total_amount - depositAmount) : 0;
+    if (paymentMethod === 'COD' && depositAmount > 0 && !bankReady(cfg)) {
+      return res.status(400).json({ success: false, error: `Cửa hàng chưa cấu hình tài khoản ngân hàng nhận cọc ${depositPercent}%. Vui lòng liên hệ Zalo hỗ trợ đơn hàng ${payments.ORDER_SUPPORT_ZALO}.` });
+    }
+
     const order = orderStore.createOrder({
       customer: {
         name: name.slice(0, 100), phone, province, address: address.slice(0, 300), note: String(customer?.note || '').slice(0, 500),
@@ -1969,18 +1991,19 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
       },
       items: orderItems,
       total_amount,
-      payment_method: paymentMethod
+      payment_method: paymentMethod,
+      ...(depositAmount > 0 ? { deposit_percent: depositPercent, deposit_amount: depositAmount, cod_amount: codAmount, status: 'PENDING_PAYMENT' } : {})
     });
     const postRefHit = postRef.fromRequest(req);
     if (postRefHit) orderStore.updateOrder(order.id, { post_ref: postRefHit.code, post_ref_clicked_at: postRefHit.clicked_at });
     orderStore.updateOrder(order.id, { subtotal, shipping_fee: ship.fee, shipping_detail: ship.detail, shipping_source: ship.source, shipping_live: ship.live || null, shipments: (ship.shipments || []).map(({ refs, ...x }) => x), delivery_eta: ship.eta || null, price_tier: priceTier, customer_id: buyer?.id || null, weight_gram: ship.weight_gram, live_verified: orderItems.every(i => i.live_verified) });
     order.subtotal = subtotal;
     order.shipping_fee = ship.fee;
-    console.log(`[Order] Đã tiếp nhận đơn hàng #${order.id}: ${subtotal.toLocaleString('vi-VN')} đ + ship ${ship.fee.toLocaleString('vi-VN')} đ`);
+    console.log(`[Order] Đã tiếp nhận đơn hàng #${order.id}: ${subtotal.toLocaleString('vi-VN')} đ + ship ${ship.fee.toLocaleString('vi-VN')} đ${depositAmount > 0 ? ` (Cọc ${depositPercent}%: ${depositAmount.toLocaleString('vi-VN')} đ, COD: ${codAmount.toLocaleString('vi-VN')} đ)` : ''}`);
     notify.newOrder({ ...order, items: orderItems });
 
-    if (paymentMethod === 'COD') {
-      // Không cần chờ tiền: đặt kho ngay (hoặc đưa vào giỏ nếu chưa bật tự đặt)
+    if (paymentMethod === 'COD' && depositAmount === 0) {
+      // Không cần cọc trước: đặt kho ngay (hoặc đưa vào giỏ nếu chưa bật tự đặt)
       setImmediate(() => {
         dropbuyOrderFulfillment.handOff(order.id, io).catch(err => console.error(`[DropBuy] Đơn COD ${order.id} chưa đặt được:`, err.message));
       });
@@ -1989,6 +2012,10 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
         orderId: order.id,
         access_key: customers.orderKey(order.id),
         payment_method: 'COD',
+        deposit_percent: 0,
+        deposit_amount: 0,
+        cod_amount: total_amount,
+        requires_deposit: false,
         subtotal,
         shipping_fee: ship.fee,
         shipping_detail: ship.detail,
@@ -2002,12 +2029,12 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
     setImmediate(() => {
       relay.processOrderFulfillment(order, io).catch(err => {
         console.error(`[Relay Error] Lỗi xử lý đơn #${order.id}:`, err.message);
-        io.to(order.id).emit('ORDER_STATUS_UPDATE', { orderId: order.id, status: 'ERROR', message: 'Chưa tạo được mã thanh toán tự động. Vui lòng liên hệ cửa hàng để được hỗ trợ ngay.' });
+        io.to(order.id).emit('ORDER_STATUS_UPDATE', { orderId: order.id, status: 'ERROR', message: `Chưa tạo được mã thanh toán tự động. Vui lòng liên hệ Zalo hỗ trợ đơn hàng ${payments.ORDER_SUPPORT_ZALO}.` });
         notify.paymentIssue(`Đơn ${order.id}: không tạo được mã QR – ${err.message}`);
       });
     });
 
-    const timeout = orderExpiry.normalizeOrderRules(readConfig().orders || {}).paymentTimeoutMinutes;
+    const timeout = orderExpiry.normalizeOrderRules(cfg.orders || {}).paymentTimeoutMinutes;
     res.json({
       success: true,
       orderId: order.id,
@@ -2017,10 +2044,16 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
       shipping_detail: ship.detail,
       delivery_eta: ship.eta?.text || null,
       total_amount,
-      payment_method: 'BANK',
+      payment_method: paymentMethod,
+      deposit_percent: depositPercent,
+      deposit_amount: depositAmount,
+      cod_amount: codAmount,
+      requires_deposit: depositAmount > 0,
       payment_timeout_minutes: timeout,
       items: orderItems.map(i => ({ id: i.id, variation_id: i.variation_id, variant_name: i.variant_name, name: i.name, price: i.price, quantity: i.quantity })),
-      message: 'Đơn hàng đã được tạo. Đang khởi tạo mã thanh toán...'
+      message: depositAmount > 0
+        ? `Đơn COD đã được tạo. Vui lòng chuyển khoản cọc trước ${depositPercent}% (${depositAmount.toLocaleString('vi-VN')} đ) để xác nhận đơn.`
+        : 'Đơn hàng đã được tạo. Đang khởi tạo mã thanh toán...'
     });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -2065,9 +2098,11 @@ app.get('/api/orders/:id/track', rateLimit('track', 10 * 60e3, 30), (req, res) =
   if (!order || !req.query.phone || normPhone(order.customer?.phone) !== normPhone(req.query.phone)) {
     return res.status(404).json({ success: false, error: 'Không tìm thấy đơn với mã và số điện thoại này.' });
   }
+  const hasDeposit = order.payment_method === 'COD' && Number(order.deposit_amount) > 0;
   const timeline = [
-    { status: 'CREATED', at: order.created_at, label: order.payment_method === 'COD' ? 'Đặt hàng – thanh toán khi nhận' : 'Đặt hàng' },
-    order.payment_reported_at && { status: 'PAYMENT_REPORTED', at: order.payment_reported_at, label: 'Đã báo chuyển khoản' },
+    { status: 'CREATED', at: order.created_at, label: order.payment_method === 'COD' ? (hasDeposit ? `Đặt hàng COD (cọc trước ${order.deposit_percent || 5}%)` : 'Đặt hàng – thanh toán khi nhận') : 'Đặt hàng' },
+    order.payment_reported_at && { status: 'PAYMENT_REPORTED', at: order.payment_reported_at, label: hasDeposit ? 'Đã báo chuyển cọc 5%' : 'Đã báo chuyển khoản' },
+    order.deposit_paid_at && { status: 'CONFIRMED', at: order.deposit_paid_at, label: `Đã nhận cọc 5% (${Number(order.deposit_amount).toLocaleString('vi-VN')} đ) – xác nhận đơn` },
     order.paid_at && { status: 'PAID', at: order.paid_at, label: 'Cửa hàng đã nhận tiền' },
     order.processing_at && { status: 'PROCESSING', at: order.processing_at, label: order.dropbuy_sync?.shipping_ref_code ? `Đang giao – mã vận đơn ${order.dropbuy_sync.shipping_ref_code}` : 'Kho đang chuẩn bị hàng' },
     order.completed_at && { status: 'COMPLETED', at: order.completed_at, label: 'Giao hàng thành công' },
@@ -2081,8 +2116,8 @@ app.get('/api/orders/:id/track', rateLimit('track', 10 * 60e3, 30), (req, res) =
 function confirmOrderPayment(orderId, meta = {}) {
   const order = relay.confirmPayment(orderId, io);
   if (!order) return null;
-  const updated = orderStore.updateOrder(orderId, { payment_via: meta.via || 'admin', payment_tx: meta.tx_id || null, paid_amount: meta.amount ?? order.total_amount });
-  emitAdmin(io, 'ADMIN_ORDER_CHANGED', { orderId, status: 'PAID' });
+  const updated = orderStore.updateOrder(orderId, { payment_via: meta.via || 'admin', payment_tx: meta.tx_id || null, paid_amount: meta.amount ?? payments.dueAmountForOrder(order) });
+  emitAdmin(io, 'ADMIN_ORDER_CHANGED', { orderId, status: updated.status });
   notify.paymentConfirmed(updated, meta.via === 'admin' ? 'admin xác nhận' : `tự động qua ${meta.via}`);
 
   // Tự đặt đơn DropBuy (nếu bật) hoặc đưa vào giỏ cho admin đặt tay
@@ -2146,13 +2181,35 @@ app.post('/api/orders/:id/confirm-payment', requireAdmin, (req, res) => {
   }
 });
 
+const ORDER_STATUS_VI = {
+  PENDING_PAYMENT: 'Chờ thanh toán',
+  PAYMENT_REPORTED: 'Khách báo đã chuyển khoản',
+  CONFIRMED: 'Đã xác nhận',
+  PAID: 'Đã thanh toán',
+  PROCESSING: 'Đang xử lý',
+  COMPLETED: 'Đã hoàn thành',
+  CANCELLED: 'Đã huỷ'
+};
+
 app.post('/api/admin/orders/:id/status', requireAdmin, (req, res) => {
   const { status, note } = req.body || {};
   if (!orderStore.STATUSES.includes(status)) return res.status(400).json({ success: false, error: 'Trạng thái không hợp lệ' });
-  const stamp = { PROCESSING: 'processing_at', COMPLETED: 'completed_at', CANCELLED: 'cancelled_at' }[status];
-  const order = orderStore.updateOrder(req.params.id, { status, admin_note: note || undefined, ...(stamp ? { [stamp]: new Date().toISOString() } : {}), ...(status === 'CANCELLED' && !note ? { cancel_reason: 'Cửa hàng huỷ đơn' } : {}) });
+  const stamp = { CONFIRMED: 'confirmed_at', PAID: 'paid_at', PROCESSING: 'processing_at', COMPLETED: 'completed_at', CANCELLED: 'cancelled_at' }[status];
+  const patch = {
+    status,
+    admin_note: note || undefined,
+    ...(stamp ? { [stamp]: new Date().toISOString() } : {})
+  };
+  if (status === 'CANCELLED') {
+    patch.cancel_reason = note || 'Cửa hàng huỷ đơn';
+  } else {
+    patch.cancelled_at = null;
+    patch.cancel_reason = null;
+  }
+  const order = orderStore.updateOrder(req.params.id, patch);
   if (!order) return res.status(404).json({ success: false, error: 'Không tìm thấy đơn hàng' });
-  io.to(order.id).emit('ORDER_STATUS_UPDATE', { orderId: order.id, status, message: `Đơn hàng chuyển sang trạng thái ${status}` });
+  io.to(order.id).emit('ORDER_STATUS_UPDATE', { orderId: order.id, status, message: `Đơn hàng chuyển sang trạng thái ${ORDER_STATUS_VI[status] || status}` });
+  emitAdmin(io, 'ADMIN_ORDER_CHANGED', { orderId: order.id, status });
   notify.notifyCustomerOrder(order).catch(() => {});
   res.json({ success: true, data: order });
 });
@@ -2209,8 +2266,16 @@ app.post('/api/admin/auto-order', requireAdmin, (req, res) => {
   if (b.payments) {
     const cur = cfg.payments || {};
     const maxTotal = Number(b.payments.cod?.maxTotal ?? cur.cod?.maxTotal);
+    const rawPct = b.payments.cod?.depositPercent;
+    const depositPercent = rawPct == null
+      ? (cur.cod?.depositPercent ?? PAYMENT_DEFAULTS.cod.depositPercent)
+      : Math.max(0, Math.min(100, Math.round(Number(rawPct) || 0)));
     cfg.payments = {
-      cod: { enabled: b.payments.cod?.enabled ?? cur.cod?.enabled ?? true, maxTotal: Number.isFinite(maxTotal) && maxTotal > 0 ? Math.round(maxTotal) : PAYMENT_DEFAULTS.cod.maxTotal },
+      cod: {
+        enabled: b.payments.cod?.enabled ?? cur.cod?.enabled ?? true,
+        maxTotal: Number.isFinite(maxTotal) && maxTotal > 0 ? Math.round(maxTotal) : PAYMENT_DEFAULTS.cod.maxTotal,
+        depositPercent
+      },
       bank: { enabled: b.payments.bank?.enabled ?? cur.bank?.enabled ?? true }
     };
     if (!cfg.payments.cod.enabled && !(cfg.payments.bank.enabled && bankReady(cfg))) {

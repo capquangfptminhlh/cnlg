@@ -36,12 +36,21 @@ function newOrderId(existing) {
 function createOrder(orderData) {
   const orders = getOrders();
   const orderId = newOrderId(orders);
+  const totalAmount = Number(orderData.total_amount) || 0;
+  const isCod = orderData.payment_method === 'COD';
+  const depositAmount = isCod && Number(orderData.deposit_amount) > 0 ? Math.round(Number(orderData.deposit_amount)) : 0;
+  const depositPercent = depositAmount > 0 ? (Number(orderData.deposit_percent) || 5) : 0;
+  const codAmount = isCod
+    ? (orderData.cod_amount != null ? Math.round(Number(orderData.cod_amount)) : Math.max(0, totalAmount - depositAmount))
+    : 0;
+  const defaultStatus = isCod && depositAmount === 0 ? 'CONFIRMED' : 'PENDING_PAYMENT';
+  const status = STATUSES.includes(orderData.status) ? orderData.status : defaultStatus;
 
   const newOrder = {
     id: orderId,
     created_at: new Date().toISOString(),
-    status: orderData.payment_method === 'COD' ? 'CONFIRMED' : 'PENDING_PAYMENT',
-    payment_method: orderData.payment_method === 'COD' ? 'COD' : 'BANK',
+    status,
+    payment_method: isCod ? 'COD' : 'BANK',
     customer: {
       name: orderData.customer.name || '',
       phone: orderData.customer.phone || '',
@@ -54,7 +63,8 @@ function createOrder(orderData) {
       note: orderData.customer.note || ''
     },
     items: orderData.items || [],
-    total_amount: orderData.total_amount || 0,
+    total_amount: totalAmount,
+    ...(depositAmount > 0 ? { deposit_percent: depositPercent, deposit_amount: depositAmount, cod_amount: codAmount } : {}),
     dropbuy_sync: {
       status: 'INITIATING',
       order_id: null,

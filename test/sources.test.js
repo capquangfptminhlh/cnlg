@@ -217,3 +217,10 @@ test('Bảo hành đọc từ trang SP nguồn', () => {
   assert.strictEqual(pageWarranty('<li>Thời gian bảo hành: Không bảo hành</li>'), 'Không bảo hành');
   assert.strictEqual(pageWarranty('<p>không ghi</p>'), 'Bảo hành chính hãng');
 });
+
+test('Nguồn sỉ: khi nguồn bị tắt (enabled = false) thì ẩn khỏi catalog bán lẻ', () => {
+  const catalog = require('../services/catalog');
+  assert.equal(typeof catalog.isSourceEnabled, 'function');
+  assert.equal(catalog.isSourceEnabled({ def: { key: 'tm_test_random' } }), true);
+  assert.equal(catalog.isSourceEnabled({ def: { key: 'techmall' } }), false);
+});

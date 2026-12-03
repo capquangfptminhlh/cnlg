@@ -217,3 +217,18 @@ body.show-adv-filters #advFilters > .besi-universal-finder { margin-top: 4px; }
 @media (max-width: 760px) {
   #productDetailModal .product-modal-dialog { min-height: calc(100dvh - 8px); }
 }
+
+/* Cọc 5% đơn COD & Zalo hỗ trợ đơn hàng 0769888839 */
+.cod-deposit-callout { margin-top: 10px; padding: 11px 13px; border-radius: 10px; background: #fff7ed; border: 1px solid #fed7aa; color: #7c2d12; font-size: 13px; line-height: 1.5; }
+.cod-deposit-head { display: flex; align-items: center; gap: 6px; font-weight: 700; color: #c2410c; margin-bottom: 4px; }
+.cod-deposit-desc { margin: 0 0 8px; color: #431407; font-size: 12.5px; }
+.cod-deposit-rows { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: 1px dashed #fdba74; font-size: 13px; }
+.cod-deposit-rows strong { color: #c2410c; }
+.order-support-bar { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; font-size: 13px; line-height: 1.4; }
+.order-support-bar i { color: #0284c7; font-size: 15px; flex: none; }
+.order-support-bar a { color: #0369a1; text-decoration: none; font-weight: 600; }
+.order-support-bar a:hover { text-decoration: underline; }
+.qr-mode-badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; background: #fff7ed; border: 1px solid #fdba74; color: #c2410c; font-size: 11.5px; font-weight: 700; }
+.qr-cod-breakdown { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 12px; padding: 10px 12px; border-radius: 10px; background: #fff7ed; border: 1px solid #fed7aa; font-size: 13px; color: #431407; }
+.qr-cod-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.qr-cod-row.is-deposit strong { color: #e5481f; font-size: 14px; }

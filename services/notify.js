@@ -303,7 +303,14 @@ function orderSummary(o) {
     const priceStr = i.price ? ` (${money(i.price)})` : '';
     return `• ${escHtml(i.name)}${i.variant_name ? ` [${escHtml(i.variant_name)}]` : ''} × ${i.quantity}${priceStr}${prodUrl}${sourceUrl}`;
   }).join('\n');
-  const payLabel = o.payment_method === 'COD' ? '💵 COD (Thu hộ khi giao)' : '🏦 Chuyển khoản ngân hàng';
+  const codRemaining = o.cod_amount != null
+    ? Number(o.cod_amount)
+    : Math.max(0, (Number(o.total_amount) || 0) - (Number(o.deposit_amount) || 0));
+  const payLabel = o.payment_method === 'COD'
+    ? (Number(o.deposit_amount) > 0
+      ? `💵 COD (Cọc 5%: ${money(o.deposit_amount)} · Thu hộ khi giao: ${money(codRemaining)})`
+      : '💵 COD (Thu hộ khi giao)')
+    : '🏦 Chuyển khoản ngân hàng';
   const shipText = o.shipping_fee != null ? ` (Gồm ship: ${money(o.shipping_fee)})` : '';
   const cleanPhone = String(o.customer?.phone || '').replace(/[^\d+]/g, '').replace(/^\+84/, '0');
   const zaloCustomer = /^0\d{9,10}$/.test(cleanPhone) ? `\n💬 Zalo khách: https://zalo.me/${cleanPhone}` : '';
