@@ -310,6 +310,276 @@ document.getElementById('clearRecentViewedBtn')?.addEventListener('click', () =>
   renderRecentViewed();
 });
 
+// --- Shopee-Style Customer Interest Tracking & Personalized Recommendations ---
+const INTEREST_KEY = 'hm_interest_v1';
+const TOPIC_RULES = [
+  { key: 'sac du phong', label: 'Sạc dự phòng', query: 'sac du phong', re: /(?:pin|sac)\s*du\s*phong|power\s*bank/ },
+  { key: 'cap sac', label: 'Cáp sạc', query: 'cap sac', re: /(?:day\s*)?cap\s*sac|day\s*sac|cap\s*(?:type\s*c|lightning|usb)/ },
+  { key: 'cu sac', label: 'Củ sạc nhanh', query: 'cu sac', re: /(?:cu|coc|bo)\s*sac|adapter\s*sac/ },
+  { key: 'tai nghe', label: 'Tai nghe', query: 'tai nghe', re: /tai\s*nghe|earphone|airpods|tws/ },
+  { key: 'loa bluetooth', label: 'Loa Bluetooth', query: 'loa bluetooth', re: /loa\s*(?:bluetooth|khong\s*day|mini|nghe\s*nhac)/ },
+  { key: 'op lung', label: 'Ốp lưng', query: 'op lung', re: /op\s*lung|bao\s*da\s*dien\s*thoai/ },
+  { key: 'cuong luc', label: 'Kính cường lực', query: 'cuong luc', re: /kinh\s*cuong\s*luc|dan\s*man\s*hinh/ },
+  { key: 'gia do dien thoai', label: 'Giá đỡ điện thoại', query: 'gia do', re: /gia\s*do\s*(?:dien\s*thoai|ipad|laptop)|kep\s*dien\s*thoai/ },
+  { key: 'gay chup anh', label: 'Gậy chụp ảnh / Tripod', query: 'tripod', re: /gay\s*(?:chup\s*anh|selfie)|chan\s*may|tripod/ },
+  { key: 'micro thu am', label: 'Micro thu âm', query: 'micro', re: /micro\s*(?:thu\s*am|khong\s*day|cai\s*ao|livestream)?/ },
+  { key: 'den livestream', label: 'Đèn quay / Livestream', query: 'den', re: /den\s*(?:livestream|tro\s*sang|ban|hoc|ngu|led)/ },
+  { key: 'dong ho thong minh', label: 'Đồng hồ thông minh', query: 'dong ho', re: /dong\s*ho\s*(?:thong\s*minh|smartwatch)|day\s*dong\s*ho/ },
+  { key: 'ban phim', label: 'Bàn phím', query: 'ban phim', re: /ban\s*phim/ },
+  { key: 'chuot may tinh', label: 'Chuột máy tính', query: 'chuot', re: /chuot\s*(?:khong\s*day|may\s*tinh|gaming|bluetooth)/ },
+  { key: 'hub chuyen doi', label: 'Hub / Đầu chuyển', query: 'hub', re: /hub\s*(?:type\s*c|usb|chuyen)|dau\s*chuyen|otg/ },
+  { key: 'the nho usb', label: 'Thẻ nhớ / USB', query: 'usb', re: /the\s*nho|\busb\b|o\s*cung/ },
+  { key: 'quat mini', label: 'Quạt mini / Tích điện', query: 'quat', re: /quat\s*(?:mini|tich\s*dien|cam\s*tay|de\s*ban)/ },
+  { key: 'may hut bui', label: 'Máy hút bụi', query: 'hut bui', re: /may\s*hut\s*bui|robot\s*hut\s*bui/ },
+  { key: 'binh giu nhiet', label: 'Bình giữ nhiệt', query: 'binh giu nhiet', re: /binh\s*giu\s*nhiet|ly\s*giu\s*nhiet/ },
+  { key: 'noi chien', label: 'Nồi chiên / Gia dụng bếp', query: 'noi', re: /noi\s*(?:chien|com|lau)|am\s*sieu\s*toc|bep\s*(?:tu|dien)|may\s*xay/ },
+  { key: 'may say toc', label: 'Máy sấy / Làm đẹp', query: 'may say', re: /may\s*say\s*toc|may\s*uon|ban\s*la|ban\s*ui/ },
+  { key: 'tong do cao rau', label: 'Tông đơ / Cạo râu', query: 'cao rau', re: /tong\s*do|may\s*cao\s*rau/ },
+  { key: 'tui chong soc', label: 'Túi chống sốc / Balo', query: 'tui', re: /tui\s*(?:chong\s*soc|deo|dung)|balo/ },
+  { key: 'camera', label: 'Camera / Webcam', query: 'camera', re: /camera|webcam/ },
+  { key: 'o cam dien', label: 'Ổ cắm điện', query: 'o cam', re: /o\s*cam\s*(?:dien|thong\s*minh|usb)?/ },
+  { key: 'can dien tu', label: 'Cân điện tử', query: 'can dien tu', re: /can\s*(?:dien\s*tu|suc\s*khoe|tieu\s*ly)/ }
+];
+
+const BesiTracker = (() => {
+  const flat = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const HALF_LIFE_MS = 7 * 86400 * 1000;
+
+  function readStore() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(INTEREST_KEY) || '{}');
+      return raw && typeof raw.topics === 'object' && raw.topics ? raw : { topics: {} };
+    } catch (e) {
+      return { topics: {} };
+    }
+  }
+
+  function writeStore(data) {
+    try { localStorage.setItem(INTEREST_KEY, JSON.stringify(data)); } catch (e) {}
+  }
+
+  function decayedScore(entry, now = Date.now()) {
+    const age = Math.max(0, now - (Number(entry.lastAt) || now));
+    return (Number(entry.score) || 0) * Math.pow(0.5, age / HALF_LIFE_MS);
+  }
+
+  function extractProductTopic(prod) {
+    if (!prod || !prod.name) return null;
+    const norm = flat(prod.name);
+    for (const rule of TOPIC_RULES) {
+      if (rule.re.test(norm)) {
+        return { key: rule.key, label: rule.label, query: rule.query, categoryId: prod.category_id || null };
+      }
+    }
+    const catObj = (typeof state !== 'undefined' && Array.isArray(state.categories) && prod.category_id)
+      ? state.categories.find(c => Number(c.id) === Number(prod.category_id))
+      : null;
+    if (catObj && catObj.name) {
+      const q = flat(catObj.name);
+      return { key: `cat:${catObj.id}`, label: catObj.name, query: q, categoryId: Number(catObj.id) };
+    }
+    const headWords = norm.split(' ').filter(w => w.length >= 2).slice(0, 2).join(' ');
+    if (headWords.length >= 4) {
+      return { key: headWords, label: headWords.replace(/\b\w/g, c => c.toUpperCase()), query: headWords, categoryId: prod.category_id || null };
+    }
+    return null;
+  }
+
+  function recordSignal({ key, label, query, categoryId = null, weight = 3 }) {
+    const k = String(key || '').trim();
+    const lbl = String(label || '').trim();
+    const q = String(query || '').trim();
+    if (!k || (!q && !categoryId)) return;
+    const now = Date.now();
+    const store = readStore();
+    const prev = store.topics[k];
+    const baseScore = prev ? decayedScore(prev, now) : 0;
+    store.topics[k] = {
+      key: k,
+      label: lbl || prev?.label || q,
+      query: q || prev?.query || '',
+      categoryId: categoryId || prev?.categoryId || null,
+      score: Math.round((baseScore + weight) * 100) / 100,
+      hits: (prev?.hits || 0) + 1,
+      lastAt: now
+    };
+    const topEntries = Object.entries(store.topics)
+      .sort((a, b) => decayedScore(b[1], now) - decayedScore(a[1], now))
+      .slice(0, 8);
+    store.topics = Object.fromEntries(topEntries);
+    store.updatedAt = now;
+    writeStore(store);
+    window.dispatchEvent(new CustomEvent('storefront:interest-updated', { detail: { activeKey: k } }));
+  }
+
+  function trackProduct(prod, weight = 3) {
+    const topic = extractProductTopic(prod);
+    if (topic) recordSignal({ ...topic, weight });
+  }
+
+  function trackSearch(rawQuery) {
+    const clean = String(rawQuery || '').trim();
+    const norm = flat(clean);
+    if (norm.length < 2) return;
+    const hitRule = TOPIC_RULES.find(r => r.re.test(norm));
+    if (hitRule) {
+      recordSignal({ key: hitRule.key, label: hitRule.label, query: hitRule.query, weight: 5 });
+    } else {
+      recordSignal({ key: `q:${norm}`, label: clean.slice(0, 32), query: norm, weight: 5 });
+    }
+  }
+
+  function trackCategory(catId, catName) {
+    const id = Number(catId);
+    if (!Number.isInteger(id) || id <= 0) return;
+    const name = String(catName || '').trim();
+    recordSignal({ key: `cat:${id}`, label: name || `Danh mục #${id}`, query: '', categoryId: id, weight: 3 });
+  }
+
+  function getTopics(limit = 5) {
+    const now = Date.now();
+    const store = readStore();
+    return Object.values(store.topics)
+      .map(t => ({ ...t, currentScore: decayedScore(t, now) }))
+      .filter(t => t.currentScore >= 0.5)
+      .sort((a, b) => b.currentScore - a.currentScore)
+      .slice(0, limit);
+  }
+
+  function getTopInterest() {
+    return getTopics(1)[0] || null;
+  }
+
+  function clear() {
+    try { localStorage.removeItem(INTEREST_KEY); } catch (e) {}
+    window.dispatchEvent(new CustomEvent('storefront:interest-updated', { detail: { activeKey: '' } }));
+  }
+
+  return { extractProductTopic, trackProduct, trackSearch, trackCategory, getTopics, getTopInterest, clear };
+})();
+window.BesiTracker = BesiTracker;
+
+let activeForYouKey = '';
+let forYouFetchSeq = 0;
+
+function syncFunnelForYouShortcut() {
+  const wrap = document.querySelector('#besiFunnelStrip .bfs-actions');
+  if (!wrap) return;
+  let btn = document.getElementById('funnelForYouBtn');
+  const top = BesiTracker.getTopInterest();
+  if (!top) {
+    if (btn) btn.remove();
+    return;
+  }
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'funnelForYouBtn';
+    btn.className = 'bfs-pill is-foryou';
+    wrap.prepend(btn);
+  }
+  btn.innerHTML = `<i class="fa-solid fa-bullseye"></i> Riêng bạn: ${esc(top.label)}`;
+  btn.onclick = () => applyInterestToMainGrid(top);
+}
+
+function applyInterestToMainGrid(topic) {
+  if (!topic) return;
+  if (topic.query) {
+    if (typeof searchInput !== 'undefined' && searchInput) searchInput.value = topic.label;
+    state.searchQuery = topic.query;
+    state.currentCategory = 'all';
+    state.currentBrand = 'all';
+    state.flashSaleOnly = false;
+    state.currentPage = 1;
+    if (typeof catalogTitle !== 'undefined' && catalogTitle) {
+      catalogTitle.innerText = `🎯 Gợi ý chuẩn gu: Chỉ toàn "${topic.label}"`;
+    }
+    if (typeof syncFilterUrl === 'function') syncFilterUrl({ push: true });
+    fetchProducts();
+  } else if (topic.categoryId) {
+    state.currentCategory = String(topic.categoryId);
+    state.searchQuery = '';
+    if (typeof searchInput !== 'undefined' && searchInput) searchInput.value = '';
+    state.currentPage = 1;
+    if (typeof catalogTitle !== 'undefined' && catalogTitle) catalogTitle.innerText = topic.label;
+    renderCategories();
+    if (typeof syncFilterUrl === 'function') syncFilterUrl({ push: true });
+    fetchProducts();
+  }
+  document.getElementById('productGrid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function renderForYouSection(preferredKey = '') {
+  syncFunnelForYouShortcut();
+  const sec = document.getElementById('besiForYouSection');
+  const grid = document.getElementById('besiForYouGrid');
+  const topicsEl = document.getElementById('besiForYouTopics');
+  const titleEl = document.getElementById('besiForYouTitle');
+  const allBtn = document.getElementById('besiForYouSeeAllBtn');
+  if (!sec || !grid) return;
+
+  const topics = BesiTracker.getTopics(5);
+  if (!topics.length) {
+    activeForYouKey = '';
+    sec.hidden = true;
+    grid.innerHTML = '';
+    return;
+  }
+
+  const chosen = topics.find(t => t.key === (preferredKey || activeForYouKey)) || topics[0];
+  activeForYouKey = chosen.key;
+
+  if (topicsEl) {
+    topicsEl.innerHTML = topics.map(t =>
+      `<button type="button" class="bfy-topic-pill ${t.key === chosen.key ? 'active' : ''}" data-fy-key="${esc(t.key)}">${esc(t.label)}</button>`
+    ).join('');
+    topicsEl.querySelectorAll('.bfy-topic-pill').forEach(btn => {
+      btn.addEventListener('click', () => renderForYouSection(btn.dataset.fyKey || ''));
+    });
+  }
+  if (titleEl) {
+    titleEl.innerText = `Vì bạn quan tâm "${chosen.label}" — Chỉ gợi ý toàn ${chosen.label}`;
+  }
+  if (allBtn) {
+    allBtn.innerHTML = `Xem tất cả ${esc(chosen.label)} <i class="fa-solid fa-arrow-right"></i>`;
+    allBtn.onclick = () => applyInterestToMainGrid(chosen);
+  }
+
+  const seq = ++forYouFetchSeq;
+  try {
+    let list = [];
+    if (chosen.query) {
+      const r1 = await (await fetch(`/api/products?inStock=1&limit=12&search=${encodeURIComponent(chosen.query)}`)).json();
+      if (seq !== forYouFetchSeq) return;
+      if (r1.success && Array.isArray(r1.data)) list = r1.data;
+    }
+    if (!list.length && chosen.categoryId) {
+      const r2 = await (await fetch(`/api/products?inStock=1&limit=12&category=${encodeURIComponent(chosen.categoryId)}`)).json();
+      if (seq !== forYouFetchSeq) return;
+      if (r2.success && Array.isArray(r2.data)) list = r2.data;
+    }
+    if (!list.length) {
+      sec.hidden = true;
+      grid.innerHTML = '';
+      return;
+    }
+    rememberProducts(list);
+    grid.innerHTML = list.slice(0, 8).map(productCardHtml).join('');
+    sec.hidden = false;
+    window.dispatchEvent(new CustomEvent('storefront:flash-sale-rendered'));
+  } catch (e) {}
+}
+
+document.getElementById('besiForYouResetBtn')?.addEventListener('click', () => {
+  BesiTracker.clear();
+  renderForYouSection('');
+  showToast('Đã đặt lại gợi ý theo sở thích.');
+});
+
+window.addEventListener('storefront:interest-updated', e => {
+  renderForYouSection(e.detail?.activeKey || '');
+});
+
 // --- Brand Filters ---
 async function loadBrands() {
   const container = document.getElementById('brandPills');
@@ -405,6 +675,7 @@ function renderCategories() {
 
       const catObj = state.categories.find(c => c.id == state.currentCategory);
       catalogTitle.innerText = catObj ? catObj.name : (state.flashSaleOnly ? '⚡ Đang Flash Sale Giá Sỉ' : 'Bảng Giá Sỉ Toàn Kho');
+      if (catObj) BesiTracker.trackCategory(catObj.id, catObj.name);
       fetchProducts();
     });
   });
@@ -568,6 +839,7 @@ async function openProductDetail(productId) {
     state.activeDetailProduct = initial;
     setProductHash(initial);
     recordRecentlyViewed(initial);
+    BesiTracker.trackProduct(initial, 3);
     state.selectedGalleryIndex = 0;
     const vs = initial.variants || [];
     const def = vs.find(v => v.is_default && v.in_stock) || vs.find(v => v.id === initial.variation_id && v.in_stock) || vs.find(v => v.in_stock) || null;
@@ -595,6 +867,7 @@ async function openProductDetail(productId) {
     const prod = json.data;
     rememberProducts([prod]);
     recordRecentlyViewed(prod);
+    BesiTracker.trackProduct(prod, 3);
     state.activeDetailProduct = prod;
     setProductHash(prod);
     const vs = prod.variants || [];
@@ -1197,6 +1470,8 @@ function cartLine(p, quantity, variant = null) {
 
 function addLineToCart(line) {
   trackStep('cart');
+  const cached = productCache.get(Number(line.id));
+  BesiTracker.trackProduct(cached || line, 6);
   const existing = state.cart.find(i => i.key === line.key);
   if (existing) {
     existing.quantity = Math.min(50, existing.quantity + line.quantity);
@@ -1256,6 +1531,7 @@ async function refreshCartPrices() {
 function buyNowInstant(productId) {
   const product = productCache.get(productId);
   if (!product || product.in_stock === false) return;
+  BesiTracker.trackProduct(product, 6);
   if ((product.variant_count || 1) > 1 || (Array.isArray(product.variants) && product.variants.length > 1)) {
     showToast('Vui lòng chọn phân loại (màu/size...) trước khi mua');
     openProductDetail(productId);
@@ -2334,6 +2610,7 @@ function runSearch(){
   hideSearchSuggestions();
   state.searchQuery=searchInput.value.trim();
   rememberSearch(state.searchQuery);
+  BesiTracker.trackSearch(state.searchQuery);
   state.currentPage=1;
   state.currentBrand='all';
   state.currentCategory='all';
@@ -2662,6 +2939,7 @@ loadProvinces();
 loadCart();
 updateCartUI();
 renderRecentViewed();
+renderForYouSection();
 loadStoreVoucherShelf();
 fetchCategories();
 loadBrands();

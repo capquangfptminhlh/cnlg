@@ -36,3 +36,24 @@ test('app.js and besi-conversion.js implement real savings, recent history, and 
   const combined = `${app}\n${conv}`;
   assert.doesNotMatch(combined, /vừa mua|khách đang xem|SẮP CHÁY KHO|chỉ còn \d+ suất/i);
 });
+
+test('Shopee-style interest tracking & focused recommendations stay intact without fake signals', () => {
+  const html = read('public/index.html');
+  const app = read('public/app.js');
+  const mhome = read('public/marketplace-home.js');
+
+  assert.match(html, /id="besiForYouSection"/);
+  assert.match(html, /id="besiForYouGrid"/);
+  assert.match(html, /id="besiForYouTopics"/);
+  assert.match(html, /id="besiForYouResetBtn"/);
+
+  assert.match(app, /INTEREST_KEY\s*=\s*'hm_interest_v1'/);
+  assert.match(app, /key:\s*'cap sac',\s*label:\s*'Cáp sạc'/);
+  assert.match(app, /const BesiTracker\s*=/);
+  assert.match(app, /async function renderForYouSection/);
+  assert.match(app, /storefront:interest-updated/);
+
+  assert.match(mhome, /BesiTracker\.getTopInterest/);
+  assert.match(mhome, /storefront:interest-updated/);
+  assert.doesNotMatch(mhome, /BUYERS|vừa săn thành công|vừa chốt đơn|detailViewerCount|SẮP CHÁY KHO/);
+});

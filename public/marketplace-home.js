@@ -43,9 +43,14 @@
   }
   function toggleFavorite(value) {
     const id = String(value);
-    if (saved.has(id)) saved.delete(id); else saved.add(id);
+    const adding = !saved.has(id);
+    if (adding) saved.add(id); else saved.delete(id);
     try { localStorage.setItem(FAVORITES_KEY, JSON.stringify([...saved])); } catch (_) { /* disabled storage */ }
     updateHeartButtons();
+    if (adding && typeof BesiTracker !== 'undefined' && typeof productCache !== 'undefined') {
+      const p = productCache.get(Number(id));
+      if (p) BesiTracker.trackProduct(p, 4);
+    }
     window.dispatchEvent(new Event('storefront:favorites-changed'));
   }
   function numericId(p) {
@@ -105,18 +110,43 @@
     updateHeartButtons();
   }
 
-  // "Sản phẩm nổi bật": xoay vòng liên tục mỗi lượt truy cập / bấm đổi gợi ý (không lặp với trang 1).
+  // "Sản phẩm nổi bật": nếu khách đã có sở thích (BesiTracker), ưu tiên gợi ý 100% đúng chủ đề khách quan tâm; nếu chưa, xoay vòng đều.
   let featuredLoaded = false;
   async function loadFeatured() {
     try {
-      const featSeed = Math.floor(Math.random() * 1e9) + 1;
-      const res = await fetch('/api/products?inStock=1&limit=18&seed=' + featSeed);
-      const json = await res.json();
+      const top = typeof BesiTracker !== 'undefined' ? BesiTracker.getTopInterest() : null;
+      const h2 = section?.querySelector('.featured-header h2');
+      const kicker = section?.querySelector('.featured-header .si-section-kicker');
+      let url;
+      if (top && top.query) {
+        url = '/api/products?inStock=1&limit=18&search=' + encodeURIComponent(top.query);
+      } else if (top && top.categoryId) {
+        url = '/api/products?inStock=1&limit=18&category=' + encodeURIComponent(top.categoryId);
+      } else {
+        const featSeed = Math.floor(Math.random() * 1e9) + 1;
+        url = '/api/products?inStock=1&limit=18&seed=' + featSeed;
+      }
+      const res = await fetch(url);
+      let json = await res.json();
+      if (top && (!json.data || !json.data.length) && top.categoryId && top.query) {
+        json = await (await fetch('/api/products?inStock=1&limit=18&category=' + encodeURIComponent(top.categoryId))).json();
+      }
+      const raw = (json.data || []).filter(p => p.image);
       const shownIds = new Set((typeof state !== 'undefined' && Array.isArray(state.products) ? state.products : []).map(x => Number(x.id)));
-      const pool = (json.data || []).filter(p => p.image && !shownIds.has(Number(p.id)));
-      const list = pool.length >= 6 ? pool : (json.data || []).filter(p => p.image);
+      const pool = top ? raw : raw.filter(p => !shownIds.has(Number(p.id)));
+      const list = pool.length >= 6 ? pool : raw;
       list.sort((a, b) => (Number(b.discount_percent) || 0) - (Number(a.discount_percent) || 0));
-      if (list.length >= 6) { featuredLoaded = true; renderFeatured(list); }
+      if (list.length) {
+        featuredLoaded = true;
+        if (top && h2 && kicker) {
+          kicker.innerHTML = '<i class="fa-solid fa-bullseye"></i> DÀNH RIÊNG CHO BẠN';
+          h2.textContent = 'Chỉ gợi ý toàn "' + top.label + '"';
+        } else if (h2 && kicker) {
+          kicker.innerHTML = '<i class="fa-solid fa-gem"></i> TUYỂN CHỌN TỔNG KHO';
+          h2.textContent = 'Top Deal Giá Sỉ Hôm Nay';
+        }
+        renderFeatured(list);
+      }
     } catch (_) { /* giữ bản dự phòng */ }
   }
   if (typeof requestIdleCallback !== 'undefined') {
@@ -125,6 +155,7 @@
     setTimeout(loadFeatured, 1000);
   }
   window.addEventListener('storefront:refresh-featured', loadFeatured);
+  window.addEventListener('storefront:interest-updated', loadFeatured);
   window.addEventListener('storefront:products', event => {
     if (!featuredLoaded) renderFeatured(event.detail && event.detail.products);
     updateHeartButtons();

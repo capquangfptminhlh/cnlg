@@ -334,3 +334,21 @@ body.show-adv-filters #advFilters > .besi-universal-finder { margin-top: 4px; }
 .svs-code { font-size: 11px; font-weight: 800; color: #ee4d2d; background: #fff1ed; padding: 2px 6px; border-radius: 5px; letter-spacing: .04em; }
 .svs-save-btn { border: none; border-radius: 6px; background: #ee4d2d; color: #fff; font-size: 11.5px; font-weight: 700; padding: 4px 10px; cursor: pointer; }
 .svs-save-btn.is-saved { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+
+.bfs-pill.is-foryou { background: #eef2ff; border-color: #c7d2fe; color: #3730a3; }
+.bfs-pill.is-foryou:hover { background: #e0e7ff; border-color: #6366f1; color: #312e81; }
+.besi-foryou-section { margin-bottom: 20px; padding: 16px; border-radius: 16px; background: linear-gradient(180deg, #fff7ed, #ffffff); border: 1px solid #fed7aa; }
+.bfy-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.bfy-kicker { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 800; color: #ee4d2d; letter-spacing: .04em; margin-bottom: 3px; }
+.bfy-title-wrap h2 { margin: 0; font-size: 18px; color: #0f172a; line-height: 1.3; }
+.bfy-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bfy-all-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: none; background: #ee4d2d; color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.bfy-all-btn:hover { background: #dc2626; }
+.bfy-clear-btn { background: none; border: none; color: #64748b; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.bfy-topics { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+.bfy-topic-pill { padding: 5px 11px; border-radius: 999px; border: 1px solid #fed7aa; background: #fff; color: #7c2d12; font-size: 12px; font-weight: 700; cursor: pointer; }
+.bfy-topic-pill.active { background: #ee4d2d; border-color: #ee4d2d; color: #fff; }
+@media (max-width: 760px) {
+  .besi-foryou-section { padding: 12px; }
+  .bfy-title-wrap h2 { font-size: 15.5px; }
+}
