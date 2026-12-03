@@ -168,6 +168,7 @@ const MODULE_META = {
   'reviews': ['Đánh giá của khách', 'Duyệt đánh giá thật từ khách đã nhận hàng trước khi hiện trên web'],
   'customers': ['Khách sỉ & Giá lẻ', 'Duyệt tài khoản khách sỉ (đăng nhập mới thấy giá sỉ) và đặt % giá lẻ cho khách chưa đăng nhập'],
   'store-info': ['Thông tin cửa hàng', 'Tên đăng ký, mã số thuế, địa chỉ, hotline, Zalo… hiện trên trang Giới thiệu, Liên hệ, chính sách và dữ liệu cho Google / AI'],
+  'vouchers': ['Mã giảm giá (Voucher)', 'Tạo và quản lý mã giảm giá thật áp dụng ngay tại bước đặt hàng'],
   'techmall': ['Kho TechMall.vn & Giá riêng', 'Đăng nhập đại lý TechMall lấy giá sỉ, cài đặt % lãi riêng và đồng bộ realtime 5 phút/lần']
 };
 
@@ -206,6 +207,7 @@ function switchAdminModule(modName, pushHash = true) {
   if (target === 'store-info') loadStoreInfo();
   if (target === 'reviews') loadReviews();
   if (target === 'product-copy') loadProductCopy();
+  if (target === 'vouchers') loadVouchers();
 }
 
 // ───────────── Thông tin cửa hàng (trang Giới thiệu / Liên hệ / chính sách) ─────────────
@@ -581,7 +583,7 @@ function renderOrders(orders) {
     const actions = `${extraActions}${coreButtons}`;
     const statusSelectHtml = `<select class="ord-status-select" data-cur="${esc(o.status)}" aria-label="Tình trạng đơn #${esc(o.id)}" onchange="handleOrderStatusSelect('${esc(o.id)}', this)">${ORDER_STATUS_OPTIONS.map(([val, txt]) => `<option value="${val}"${o.status === val ? ' selected' : ''}>${txt}</option>`).join('')}</select>`;
 
-    const grossProfit = (o.subtotal ?? o.total_amount) - cost;
+    const grossProfit = ((o.subtotal ?? o.total_amount) - (Number(o.voucher_discount) || 0)) - cost;
 
     return `
     <tr>
@@ -610,6 +612,7 @@ function renderOrders(orders) {
       </td>
       <td data-label="Thanh toán" style="white-space:nowrap;">
         <div class="ord-total-val">${formatPrice(o.total_amount)}</div>
+        ${o.voucher_code && Number(o.voucher_discount) > 0 ? `<div style="font-size:11px; color:#047857; font-weight:700; margin-bottom:3px;"><i class="fa-solid fa-ticket"></i> ${esc(o.voucher_code)} (-${formatPrice(o.voucher_discount)})</div>` : ''}
         <span class="ord-pay-badge ${o.payment_method === 'COD' ? 'cod' : 'bank'}">${o.payment_method === 'COD' ? (isCodDeposit ? `COD · Cọc ${o.deposit_percent || 5}%` : 'COD · Thu hộ') : 'Chuyển khoản'}</span>
         ${isCodDeposit ? `<div style="font-size:11.5px; color:#c2410c; margin-top:4px; font-weight:600;" class="num">Cọc ${o.deposit_percent || 5}%: ${formatPrice(o.deposit_amount)}</div><div style="font-size:11.5px; color:#0f172a;" class="num">Thu hộ COD: ${formatPrice(codToCollect(o))}</div>` : ''}
         ${ds.spend ? `<div style="font-size:11.5px; color:#64748b; margin-top:4px;" class="num">Quỹ kho: -${formatPrice(ds.spend)}</div><div style="font-size:11.5px; color:#059669; font-weight:600;" class="num">Lãi ròng: ${formatPrice(o.total_amount - ds.spend)}</div>` : ''}
@@ -2018,6 +2021,92 @@ socket.on('ADMIN_TECHMALL_SYNC', () => {
 loadTechmallStatus();
 loadTechmallPricing();
 
+
+async function loadVouchers() {
+  const tbody = document.getElementById('vouchersTableBody');
+  if (!tbody) return;
+  try {
+    const res = await adminFetch('/api/admin/vouchers');
+    const json = await res.json();
+    const list = json.success && Array.isArray(json.data) ? json.data : [];
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:#94a3b8;">Chưa có mã giảm giá nào. Điền form phía trên để tạo mã đầu tiên.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(v => {
+      const valText = v.type === 'percent'
+        ? `Giảm ${v.value}%${v.max_discount ? ` (tối đa ${formatPrice(v.max_discount)})` : ''}`
+        : `Giảm ${formatPrice(v.value)}`;
+      const minText = v.min_order > 0 ? `Đơn từ ${formatPrice(v.min_order)}` : 'Mọi đơn';
+      const usedText = v.max_uses > 0 ? `${v.used_count || 0} / ${v.max_uses}` : `${v.used_count || 0} / ∞`;
+      return `
+        <tr>
+          <td><strong style="letter-spacing:.04em;">${esc(v.code)}</strong></td>
+          <td><div><strong>${esc(valText)}</strong></div><div style="font-size:12px; color:#64748b;">${esc(minText)}${v.title ? ` · ${esc(v.title)}` : ''}</div></td>
+          <td>${esc(usedText)}</td>
+          <td>${v.expires_at ? esc(v.expires_at) : 'Không hạn'}</td>
+          <td>${v.public_hint ? '<span class="status-pill confirmed">Công khai</span>' : '<span class="status-pill pending">Mã riêng</span>'}</td>
+          <td>${v.active ? '<span class="status-pill completed">Đang bật</span>' : '<span class="status-pill cancelled">Tạm ngưng</span>'}</td>
+          <td style="white-space:nowrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleVoucherAdmin('${esc(v.code)}', ${!v.active})">${v.active ? 'Tạm ngưng' : 'Bật lại'}</button>
+            <button type="button" class="btn btn-outline btn-sm" style="color:#dc2626; border-color:#fecaca;" onclick="deleteVoucherAdmin('${esc(v.code)}')">Xoá</button>
+          </td>
+        </tr>`;
+    }).join('');
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#dc2626;">${esc(e.message)}</td></tr>`;
+  }
+}
+
+async function saveVoucherAdmin(e) {
+  e.preventDefault();
+  const msg = document.getElementById('voucherAdminMsg');
+  const payload = {
+    code: document.getElementById('vCode').value.trim().toUpperCase(),
+    title: document.getElementById('vTitle').value.trim(),
+    type: document.getElementById('vType').value,
+    value: Number(document.getElementById('vValue').value) || 0,
+    max_discount: Number(document.getElementById('vMaxDiscount').value) || 0,
+    min_order: Number(document.getElementById('vMinOrder').value) || 0,
+    max_uses: Number(document.getElementById('vMaxUses').value) || 0,
+    expires_at: document.getElementById('vExpiresAt').value || null,
+    public_hint: document.getElementById('vPublicHint').checked,
+    active: true
+  };
+  try {
+    const res = await adminFetch('/api/admin/vouchers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const json = await res.json();
+    if (!json.success) {
+      if (msg) { msg.style.color = '#dc2626'; msg.innerText = json.error; }
+      return;
+    }
+    if (msg) { msg.style.color = '#059669'; msg.innerText = json.message || 'Đã lưu!'; }
+    document.getElementById('voucherAdminForm').reset();
+    document.getElementById('vPublicHint').checked = true;
+    loadVouchers();
+  } catch (err) {
+    if (msg) { msg.style.color = '#dc2626'; msg.innerText = err.message; }
+  }
+}
+
+async function toggleVoucherAdmin(code, active) {
+  await adminFetch(`/api/admin/vouchers/${encodeURIComponent(code)}/toggle`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ active })
+  });
+  loadVouchers();
+}
+
+async function deleteVoucherAdmin(code) {
+  if (!await uiConfirm(`Xoá mã giảm giá "${code}"?`)) return;
+  await adminFetch(`/api/admin/vouchers/${encodeURIComponent(code)}`, { method: 'DELETE' });
+  loadVouchers();
+}
 
 async function restartServer() {
   if (!confirm('Bạn có chắc chắn muốn khởi động lại dịch vụ Store?\nHệ thống sẽ nạp lại toàn bộ mã nguồn mới nhất và sẵn sàng sau ~5 giây.')) return;

@@ -43,6 +43,7 @@ const reviewPage = require('./services/reviewPage');
 const productCopy = require('./services/productCopy');
 const imageOptimizer = require('./services/imageOptimizer');
 const taobaoPublic = require('./services/taobaoPublic');
+const vouchers = require('./services/vouchers');
 const taobaoPriceShipping = require('./services/taobaoPriceShipping');
 const taobaoAutoSync = require('./services/taobaoAutoSync');
 const taobaoReview = require('./services/taobaoPreviewReview');
@@ -1019,6 +1020,8 @@ function publicOrder(o) {
     created_at: o.created_at,
     total_amount: o.total_amount,
     subtotal: o.subtotal ?? o.total_amount,
+    voucher_code: o.voucher_code || null,
+    voucher_discount: Number(o.voucher_discount) || 0,
     shipping_fee: o.shipping_fee || 0,
     shipping_detail: stripSupplierText(o.shipping_detail) || null,
     cancel_reason: customerSafe(o.cancel_reason) || null,
@@ -1877,15 +1880,67 @@ async function priceCartLines(items, toTier = (price) => price) {
   return lines;
 }
 
+app.get('/api/vouchers/public', rateLimit('voucher-public', 60e3, 120), (req, res) => {
+  res.json({ success: true, data: vouchers.listPublicVouchers() });
+});
+
+app.post('/api/vouchers/validate', rateLimit('voucher-check', 60e3, 40), async (req, res) => {
+  try {
+    const { code, items } = req.body || {};
+    if (!Array.isArray(items) || items.length === 0) return res.status(400).json({ success: false, error: 'Giỏ hàng trống' });
+    const lines = await priceCartLines(items.slice(0, 30), tierPriceFn(req));
+    const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
+    const vr = vouchers.evaluateVoucher({ code, subtotal });
+    if (!vr.ok) return res.status(400).json({ success: false, error: vr.error });
+    res.json({
+      success: true,
+      data: {
+        code: vr.code,
+        title: vr.title,
+        type: vr.type,
+        value: vr.value,
+        discount: vr.discount,
+        subtotal: vr.subtotal,
+        discounted_subtotal: vr.discounted_subtotal
+      }
+    });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
 app.post('/api/shipping/quote', rateLimit('quote', 10 * 60e3, 60), async (req, res) => {
   try {
-    const { province, items, ward_id } = req.body || {};
+    const { province, items, ward_id, voucher_code } = req.body || {};
     if (!Array.isArray(items) || items.length === 0) return res.status(400).json({ success: false, error: 'Giỏ hàng trống' });
     if (!shipping.regionOf(province)) return res.status(400).json({ success: false, error: 'Vui lòng chọn Tỉnh/Thành phố nhận hàng hợp lệ.' });
     const lines = await priceCartLines(items.slice(0, 30), tierPriceFn(req));
     const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
     const q = await quoteShipping({ province, wardId: Number(ward_id) || null, subtotal, lines });
-    res.json({ success: true, data: { subtotal, fee: q.fee, shipping_fee: q.fee, total: subtotal + q.fee, free_ship: !!q.free_ship, region: q.region, weight_gram: q.weight_gram || 0, source: q.source === 'dropbuy' ? 'live' : 'flat', detail: stripSupplierText(q.detail || ''), shipments: publicShipments(q), eta: q.eta || null } });
+    const rawCode = String(voucher_code || '').trim();
+    const vr = rawCode ? vouchers.evaluateVoucher({ code: rawCode, subtotal }) : null;
+    const voucherDiscount = vr && vr.ok ? vr.discount : 0;
+    const total = Math.max(1000, subtotal - voucherDiscount + q.fee);
+    res.json({
+      success: true,
+      data: {
+        subtotal,
+        voucher_code: vr && vr.ok ? vr.code : null,
+        voucher_title: vr && vr.ok ? vr.title : null,
+        voucher_discount: voucherDiscount,
+        voucher_error: vr && !vr.ok ? vr.error : null,
+        fee: q.fee,
+        shipping_fee: q.fee,
+        total,
+        free_ship: !!q.free_ship,
+        region: q.region,
+        weight_gram: q.weight_gram || 0,
+        source: q.source === 'dropbuy' ? 'live' : 'flat',
+        detail: stripSupplierText(q.detail || ''),
+        shipments: publicShipments(q),
+        eta: q.eta || null
+      }
+    });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
   }
@@ -1979,9 +2034,20 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
       return { id: line.id, sku: r.sku, variation_id: r.variation_id, variant_name: r.variant_name || null, name: p.name, price: r.price, wholesale_price: r.wholesale_price ?? r.price, quantity: line.quantity, image: p.image, weight_gram: r.weight_gram || 0, dropbuy_url: p.dropbuy_url, source: p.source || 'dropbuy', source_url: p.source_url || null, dropbuy_cost: r.cost, cost_is_wholesale: !!r.cost_is_wholesale, fs_program_code: r.fs_program_code || p.fs_program_code || null, live_verified: r.live };
     });
     const subtotal = orderItems.reduce((s, i) => s + i.price * i.quantity, 0);
+    const rawVoucherCode = String(req.body?.voucher_code || '').trim();
+    let voucherDiscount = 0;
+    let appliedVoucherCode = null;
+    let appliedVoucherTitle = null;
+    if (rawVoucherCode) {
+      const vr = vouchers.evaluateVoucher({ code: rawVoucherCode, subtotal });
+      if (!vr.ok) return res.status(400).json({ success: false, error: vr.error });
+      voucherDiscount = vr.discount;
+      appliedVoucherCode = vr.code;
+      appliedVoucherTitle = vr.title;
+    }
     // Cùng cách tính với lúc khách xem (phí DropBuy thật được nhớ 30 phút) → khách trả đúng số đã thấy
     const ship = await quoteShipping({ province, wardId: addr.ward.id, subtotal, lines: orderItems });
-    const total_amount = subtotal + ship.fee;
+    const total_amount = Math.max(1000, subtotal - voucherDiscount + ship.fee);
     for (const it of orderItems) it.shipment_no = (ship.shipments || []).find(x => x.refs.includes(shipments.refOf(it)))?.no || 1;
     if (paymentMethod === 'COD' && total_amount > payOpts.cod.maxTotal) {
       const msg = payOpts.bank.enabled
@@ -2010,8 +2076,26 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
     });
     const postRefHit = postRef.fromRequest(req);
     if (postRefHit) orderStore.updateOrder(order.id, { post_ref: postRefHit.code, post_ref_clicked_at: postRefHit.clicked_at });
-    orderStore.updateOrder(order.id, { subtotal, shipping_fee: ship.fee, shipping_detail: ship.detail, shipping_source: ship.source, shipping_live: ship.live || null, shipments: (ship.shipments || []).map(({ refs, ...x }) => x), delivery_eta: ship.eta || null, price_tier: priceTier, customer_id: buyer?.id || null, weight_gram: ship.weight_gram, live_verified: orderItems.every(i => i.live_verified) });
+    orderStore.updateOrder(order.id, {
+      subtotal,
+      voucher_code: appliedVoucherCode,
+      voucher_discount: voucherDiscount,
+      voucher_title: appliedVoucherTitle,
+      shipping_fee: ship.fee,
+      shipping_detail: ship.detail,
+      shipping_source: ship.source,
+      shipping_live: ship.live || null,
+      shipments: (ship.shipments || []).map(({ refs, ...x }) => x),
+      delivery_eta: ship.eta || null,
+      price_tier: priceTier,
+      customer_id: buyer?.id || null,
+      weight_gram: ship.weight_gram,
+      live_verified: orderItems.every(i => i.live_verified)
+    });
+    if (appliedVoucherCode) vouchers.consumeVoucher(appliedVoucherCode);
     order.subtotal = subtotal;
+    order.voucher_code = appliedVoucherCode;
+    order.voucher_discount = voucherDiscount;
     order.shipping_fee = ship.fee;
     console.log(`[Order] Đã tiếp nhận đơn hàng #${order.id}: ${subtotal.toLocaleString('vi-VN')} đ + ship ${ship.fee.toLocaleString('vi-VN')} đ${depositAmount > 0 ? ` (Cọc ${depositPercent}%: ${depositAmount.toLocaleString('vi-VN')} đ, COD: ${codAmount.toLocaleString('vi-VN')} đ)` : ''}`);
     notify.newOrder({ ...order, items: orderItems });
@@ -2031,6 +2115,8 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
         cod_amount: total_amount,
         requires_deposit: false,
         subtotal,
+        voucher_code: appliedVoucherCode,
+        voucher_discount: voucherDiscount,
         shipping_fee: ship.fee,
         shipping_detail: ship.detail,
         delivery_eta: ship.eta?.text || null,
@@ -2054,6 +2140,8 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
       orderId: order.id,
       access_key: customers.orderKey(order.id),
       subtotal,
+      voucher_code: appliedVoucherCode,
+      voucher_discount: voucherDiscount,
       shipping_fee: ship.fee,
       shipping_detail: ship.detail,
       delivery_eta: ship.eta?.text || null,
@@ -2445,6 +2533,31 @@ app.post('/api/admin/sync', requireAdmin, (req, res) => {
     .then(() => emitAdmin(io, 'CATALOG_SYNC_COMPLETED', { total: scraper.getProducts().length }))
     .catch(err => console.error('[Manual sync]:', err.message));
   res.json({ success: true, message: 'Đã bắt đầu quét lại toàn bộ kho DropBuy (giá + tồn kho).' });
+});
+
+app.get('/api/admin/vouchers', requireAdmin, (req, res) => {
+  res.json({ success: true, data: vouchers.listVouchers() });
+});
+
+app.post('/api/admin/vouchers', requireAdmin, (req, res) => {
+  try {
+    const saved = vouchers.upsertVoucher(req.body || {});
+    res.json({ success: true, data: saved, message: `Đã lưu mã giảm giá ${saved.code}` });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/admin/vouchers/:code/toggle', requireAdmin, (req, res) => {
+  const updated = vouchers.toggleVoucher(req.params.code, req.body?.active);
+  if (!updated) return res.status(404).json({ success: false, error: 'Không tìm thấy mã giảm giá' });
+  res.json({ success: true, data: updated });
+});
+
+app.delete('/api/admin/vouchers/:code', requireAdmin, (req, res) => {
+  const ok = vouchers.deleteVoucher(req.params.code);
+  if (!ok) return res.status(404).json({ success: false, error: 'Không tìm thấy mã giảm giá' });
+  res.json({ success: true });
 });
 
 app.post('/api/admin/restart', requireAdmin, (req, res) => {

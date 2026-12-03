@@ -66,6 +66,10 @@
           <i class="fa-solid fa-tags"></i>
           <span>Bảng giá Sản phẩm</span>
         </button>
+        <button type="button" class="admin-tab-btn" data-target="vouchers" onclick="switchAdminModule('vouchers')">
+          <i class="fa-solid fa-ticket"></i>
+          <span>Mã giảm giá (Voucher)</span>
+        </button>
 
         <a href="/admin-besi.html" class="admin-tab-btn" style="text-decoration:none;">
           <i class="fa-solid fa-warehouse"></i>
@@ -922,6 +926,83 @@
             <div class="flex-between" style="margin-top:16px;">
               <div class="help-text" id="tmPageInfo">Đang tải...</div>
               <div style="display:flex; gap:8px;" id="tmPaginationBtns"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="admin-module-pane" data-module="vouchers">
+          <div class="admin-card">
+            <div class="flex-between" style="flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+              <div>
+                <h2 style="margin:0 0 4px;"><i class="fa-solid fa-ticket" style="color:#f4512c;"></i> Quản lý Mã giảm giá (Voucher)</h2>
+                <p class="help-text" style="margin:0;">Tạo mã giảm giá thật theo % hoặc số tiền cố định. Nên đặt đơn tối thiểu phù hợp mức lãi để tự đặt đơn qua kho luôn có lãi.</p>
+              </div>
+              <button type="button" class="btn btn-outline" onclick="loadVouchers()"><i class="fa-solid fa-rotate"></i> Tải lại</button>
+            </div>
+
+            <form id="voucherAdminForm" class="pricing-grid" onsubmit="saveVoucherAdmin(event)" style="margin-bottom:18px; padding:14px; background:#f8fafc; border-radius:12px; border:1px solid #e2e8f0;">
+              <label class="pricing-field">
+                <span>Mã voucher (3–24 ký tự)</span>
+                <input type="text" id="vCode" placeholder="VD: BESI10" maxlength="24" style="text-transform:uppercase; font-weight:700;" required>
+              </label>
+              <label class="pricing-field">
+                <span>Mô tả ngắn cho khách</span>
+                <input type="text" id="vTitle" placeholder="VD: Giảm 10% tối đa 30K đơn từ 150K" maxlength="120">
+              </label>
+              <label class="pricing-field">
+                <span>Loại giảm</span>
+                <select id="vType">
+                  <option value="percent">Giảm theo % giá trị hàng</option>
+                  <option value="fixed">Giảm số tiền cố định (đ)</option>
+                </select>
+              </label>
+              <label class="pricing-field">
+                <span>Mức giảm (% hoặc đ)</span>
+                <input type="number" id="vValue" min="1" step="1" placeholder="10 hoặc 20000" required>
+              </label>
+              <label class="pricing-field">
+                <span>Giảm tối đa (đ, nếu loại % — 0 = không giới hạn)</span>
+                <input type="number" id="vMaxDiscount" min="0" step="1000" value="0">
+              </label>
+              <label class="pricing-field">
+                <span>Đơn tối thiểu tiền hàng (đ)</span>
+                <input type="number" id="vMinOrder" min="0" step="10000" value="0">
+              </label>
+              <label class="pricing-field">
+                <span>Số lượt tối đa (0 = không giới hạn)</span>
+                <input type="number" id="vMaxUses" min="0" step="1" value="0">
+              </label>
+              <label class="pricing-field">
+                <span>Hết hạn hết ngày (để trống = không hết hạn)</span>
+                <input type="date" id="vExpiresAt">
+              </label>
+              <label class="pricing-field" style="flex-direction:row; align-items:center; gap:8px;">
+                <input type="checkbox" id="vPublicHint" checked>
+                <span>Hiện gợi ý công khai tại ô đặt hàng</span>
+              </label>
+              <div style="display:flex; align-items:flex-end; gap:10px;">
+                <button type="submit" class="btn-sync-now"><i class="fa-solid fa-plus"></i> Lưu mã voucher</button>
+                <span id="voucherAdminMsg" class="help-text"></span>
+              </div>
+            </form>
+
+            <div class="table-responsive">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Mã</th>
+                    <th>Ưu đãi &amp; Điều kiện</th>
+                    <th>Đã dùng</th>
+                    <th>Hạn dùng</th>
+                    <th>Hiển thị</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="vouchersTableBody">
+                  <tr><td colspan="7" style="text-align:center; padding:24px; color:#94a3b8;">Đang tải danh sách voucher...</td></tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </section>

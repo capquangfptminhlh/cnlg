@@ -574,7 +574,7 @@
       <div class="drawer-deposit-hint" id="drawerDepositHint" hidden>
         <i class="fa-solid fa-shield-halved"></i> <span id="drawerDepositText">Cọc giữ hàng chỉ 5% · Kiểm tra đúng hàng mới thanh toán 95% còn lại</span>
       </div>
-      <p class="drawer-note"><i class="fa-solid fa-circle-info"></i> Phí ship &amp; ngày giao dự kiến hiện rõ ngay bước đặt hàng.</p>
+      <p class="drawer-note"><i class="fa-solid fa-circle-info"></i> Phí ship &amp; ô nhập mã giảm giá (voucher) hiện ở bước đặt hàng.</p>
       <button class="btn-checkout-primary" id="checkoutBtn" disabled>
         <span id="checkoutBtnText">Tiến hành đặt hàng · Cọc 5%</span>
         <i class="fa-solid fa-arrow-right"></i>
@@ -642,6 +642,17 @@
           <small id="payMethodNote" style="color:#94a3b8;"></small>
         </div>
 
+        <div class="voucher-box" id="checkoutVoucherBox">
+          <label class="voucher-label" for="voucherInput"><i class="fa-solid fa-ticket"></i> Mã giảm giá (Voucher)</label>
+          <div class="voucher-input-row">
+            <input type="text" id="voucherInput" placeholder="Nhập mã giảm giá (nếu có)" maxlength="24" autocomplete="off">
+            <button type="button" class="voucher-apply-btn" id="applyVoucherBtn">Áp dụng</button>
+            <button type="button" class="voucher-clear-btn" id="clearVoucherBtn" hidden>Bỏ mã</button>
+          </div>
+          <div class="voucher-feedback" id="voucherFeedback" hidden></div>
+          <div class="voucher-public-chips" id="voucherPublicChips" hidden></div>
+        </div>
+
         <div class="checkout-order-summary">
           <div class="summary-items" id="summaryItems"></div>
           <div class="summary-line flex-between">
@@ -655,6 +666,10 @@
           <div class="summary-line summary-savings flex-between" id="summarySavingsRow" hidden>
             <span><i class="fa-solid fa-tags"></i> Bạn tiết kiệm được:</span>
             <strong id="summarySavingsAmount">0 đ</strong>
+          </div>
+          <div class="summary-line summary-voucher flex-between" id="summaryVoucherRow" hidden>
+            <span><i class="fa-solid fa-ticket"></i> Giảm từ voucher (<strong id="summaryVoucherCode"></strong>):</span>
+            <strong id="summaryVoucherDiscount">0 đ</strong>
           </div>
           <div class="summary-line flex-between">
             <span>Phí vận chuyển:</span>

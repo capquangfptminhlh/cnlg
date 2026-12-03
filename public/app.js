@@ -1524,13 +1524,133 @@ async function loadProvinces() {
 }
 
 let quoteSeq = 0;
+let appliedVoucher = { code: '', discount: 0, title: '' };
+
+function syncVoucherSummaryUI() {
+  const row = document.getElementById('summaryVoucherRow');
+  const codeEl = document.getElementById('summaryVoucherCode');
+  const discEl = document.getElementById('summaryVoucherDiscount');
+  const clearBtn = document.getElementById('clearVoucherBtn');
+  const active = Boolean(appliedVoucher.code) && Number(appliedVoucher.discount) > 0;
+  if (row && codeEl && discEl) {
+    row.hidden = !active;
+    if (active) {
+      codeEl.innerText = appliedVoucher.code;
+      discEl.innerText = `-${formatPrice(appliedVoucher.discount)}`;
+    }
+  }
+  if (clearBtn) clearBtn.hidden = !appliedVoucher.code;
+}
+
+function setVoucherFeedback(text, isError = false) {
+  const box = document.getElementById('voucherFeedback');
+  if (!box) return;
+  if (!text) {
+    box.hidden = true;
+    box.innerHTML = '';
+    box.className = 'voucher-feedback';
+    return;
+  }
+  box.hidden = false;
+  box.className = `voucher-feedback ${isError ? 'is-error' : 'is-ok'}`;
+  box.innerHTML = isError
+    ? `<i class="fa-solid fa-circle-exclamation"></i> ${esc(text)}`
+    : `<i class="fa-solid fa-circle-check"></i> ${esc(text)}`;
+}
+
+async function loadPublicVouchers() {
+  const wrap = document.getElementById('voucherPublicChips');
+  if (!wrap) return;
+  try {
+    const res = await fetch('/api/vouchers/public');
+    const json = await res.json();
+    const list = json.success && Array.isArray(json.data) ? json.data : [];
+    if (!list.length) { wrap.hidden = true; wrap.innerHTML = ''; return; }
+    wrap.hidden = false;
+    wrap.innerHTML = `<span class="vp-hint">Mã hiện có:</span>` + list.map(v => {
+      const desc = v.title || (v.type === 'percent' ? `Giảm ${v.value}%` : `Giảm ${formatPrice(v.value)}`);
+      return `<button type="button" class="vp-chip" data-voucher-code="${esc(v.code)}" title="${esc(desc)}"><strong>${esc(v.code)}</strong><span>${esc(desc)}</span></button>`;
+    }).join('');
+    wrap.querySelectorAll('.vp-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const inp = document.getElementById('voucherInput');
+        if (inp) inp.value = btn.dataset.voucherCode || '';
+        applyVoucherCode();
+      });
+    });
+  } catch (e) {
+    wrap.hidden = true;
+  }
+}
+
+async function applyVoucherCode() {
+  const inp = document.getElementById('voucherInput');
+  const btn = document.getElementById('applyVoucherBtn');
+  const code = String(inp?.value || '').trim().toUpperCase();
+  if (!code) {
+    setVoucherFeedback('Vui lòng nhập mã giảm giá.', true);
+    inp?.focus();
+    return;
+  }
+  if (!state.cart.length) {
+    setVoucherFeedback('Giỏ hàng đang trống.', true);
+    return;
+  }
+  if (inp) inp.value = code;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch('/api/vouchers/validate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code,
+        items: state.cart.map(i => ({ id: i.id, variation_id: i.variation_id, quantity: i.quantity }))
+      })
+    });
+    const json = await res.json();
+    if (!json.success || !json.data) {
+      appliedVoucher = { code: '', discount: 0, title: '' };
+      setVoucherFeedback(json.error || 'Mã giảm giá không hợp lệ.', true);
+      updateCheckoutSummary();
+      return;
+    }
+    const d = json.data;
+    appliedVoucher = { code: d.code, discount: Number(d.discount) || 0, title: d.title || '' };
+    setVoucherFeedback(`Đã áp dụng mã ${d.code}: giảm ${formatPrice(d.discount)}${d.title ? ` (${d.title})` : ''}`, false);
+    updateCheckoutSummary();
+  } catch (e) {
+    setVoucherFeedback('Không kiểm tra được mã giảm giá, vui lòng thử lại.', true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function clearVoucherCode(silent = false) {
+  appliedVoucher = { code: '', discount: 0, title: '' };
+  const inp = document.getElementById('voucherInput');
+  if (inp && !silent) inp.value = '';
+  setVoucherFeedback('');
+  updateCheckoutSummary();
+}
+
+document.getElementById('applyVoucherBtn')?.addEventListener('click', applyVoucherCode);
+document.getElementById('clearVoucherBtn')?.addEventListener('click', () => clearVoucherCode(false));
+document.getElementById('voucherInput')?.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    applyVoucherCode();
+  }
+});
+
 async function updateCheckoutSummary() {
   const totalCount = state.cart.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = state.cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
-  checkoutEstimatedTotal = subtotal;
+  const discNow = appliedVoucher.code ? Math.min(Number(appliedVoucher.discount) || 0, Math.max(0, subtotal - 1000)) : 0;
+  checkoutEstimatedTotal = Math.max(0, subtotal - discNow);
   checkoutShippingStatus = state.cart.length && provinceSelect.value && wardSelect.value && !wardSelect.disabled
     ? 'pending' : 'missing';
   document.getElementById('retryShippingQuote').hidden = true;
+  syncVoucherSummaryUI();
   updatePayButton();
   summaryCount.innerText = totalCount + ' sản phẩm';
   const summaryItems = document.getElementById('summaryItems');
@@ -1565,7 +1685,7 @@ async function updateCheckoutSummary() {
     summaryShipping.innerText = !province ? 'Chọn tỉnh/thành để tính' : 'Chọn phường/xã để tính';
     summaryShippingNote.innerText = '';
     showEta(null);
-    summaryTotal.innerText = formatPrice(subtotal);
+    summaryTotal.innerText = formatPrice(checkoutEstimatedTotal);
     return;
   }
   summaryShipping.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang hỏi phí ship từ kho...';
@@ -1573,7 +1693,12 @@ async function updateCheckoutSummary() {
     const json = await (await fetch('/api/shipping/quote', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ province, ward_id: Number(wardSelect.value) || null, items: state.cart.map(i => ({ id: i.id, variation_id: i.variation_id, quantity: i.quantity })) })
+      body: JSON.stringify({
+        province,
+        ward_id: Number(wardSelect.value) || null,
+        voucher_code: appliedVoucher.code || undefined,
+        items: state.cart.map(i => ({ id: i.id, variation_id: i.variation_id, quantity: i.quantity }))
+      })
     })).json();
     if (seq !== quoteSeq) return;
     if (!json.success) throw new Error(json.error);
@@ -1581,6 +1706,15 @@ async function updateCheckoutSummary() {
     if (!Number.isFinite(Number(q.fee)) || Number(q.fee) < 0 ||
         !Number.isFinite(Number(q.total)) || Number(q.total) < 0) {
       throw new Error('Phí vận chuyển hoặc tổng tiền trả về không hợp lệ.');
+    }
+    if (appliedVoucher.code) {
+      if (q.voucher_error) {
+        appliedVoucher = { code: '', discount: 0, title: '' };
+        setVoucherFeedback(q.voucher_error, true);
+      } else {
+        appliedVoucher = { code: q.voucher_code || appliedVoucher.code, discount: Number(q.voucher_discount) || 0, title: q.voucher_title || appliedVoucher.title };
+      }
+      syncVoucherSummaryUI();
     }
     summaryShipping.innerText = q.fee === 0 ? 'Miễn phí' : formatPrice(q.fee);
     summaryShippingNote.innerText = q.source === 'live' ? `Phí vận chuyển tiêu chuẩn: ${q.detail}` : q.detail;
@@ -1594,11 +1728,11 @@ async function updateCheckoutSummary() {
     summaryShipping.innerText = 'Không tính được';
     summaryShippingNote.innerText = e.message;
     showEta(null);
-    checkoutEstimatedTotal = subtotal;
+    checkoutEstimatedTotal = Math.max(0, subtotal - discNow);
     checkoutShippingStatus = 'error';
     document.getElementById('retryShippingQuote').hidden = false;
     updatePayButton(); // Fail closed: unknown shipping must not permit a COD order.
-    summaryTotal.innerText = formatPrice(subtotal);
+    summaryTotal.innerText = formatPrice(checkoutEstimatedTotal);
   }
 }
 
@@ -1616,6 +1750,7 @@ function openCheckoutModal() {
   checkoutModal.classList.add('open');
   if (provinceSelect.value && wardSelect.disabled) loadWards(provinceSelect.value);
   loadPayOptions();
+  loadPublicVouchers();
   updateCheckoutSummary();
 }
 
@@ -1656,7 +1791,12 @@ checkoutForm.addEventListener('submit', async e => {
     const res = await fetch('/api/orders/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ customer, payment_method: selectedPayMethod(), items: state.cart.map(i => ({ id: i.id, variation_id: i.variation_id, quantity: i.quantity, price: i.price })) })
+      body: JSON.stringify({
+        customer,
+        payment_method: selectedPayMethod(),
+        voucher_code: appliedVoucher.code || undefined,
+        items: state.cart.map(i => ({ id: i.id, variation_id: i.variation_id, quantity: i.quantity, price: i.price }))
+      })
     });
     const json = await res.json();
     if (res.status === 409 && Array.isArray(json.lines)) {
@@ -1682,6 +1822,11 @@ checkoutForm.addEventListener('submit', async e => {
     checkoutModal.classList.remove('open');
     rememberOrder(json.orderId, customer.phone);
     trackStep('order');
+    appliedVoucher = { code: '', discount: 0, title: '' };
+    const vInp = document.getElementById('voucherInput');
+    if (vInp) vInp.value = '';
+    setVoucherFeedback('');
+    syncVoucherSummaryUI();
     if (json.payment_method === 'COD' && !json.requires_deposit && !(Number(json.deposit_amount) > 0)) {
       state.cart = [];
       updateCartUI();
@@ -2504,6 +2649,7 @@ async function trackOrder(id, phone) {
         <div class="track-timeline">${o.timeline.map(t => `<div><span>${new Date(t.at).toLocaleString('vi-VN')}</span> ${esc(t.label)}</div>`).join('')}</div>
         <div class="track-items">${o.items.map(i => `<div class="flex-between"><span>${esc(i.name)}${i.variant_name ? ` <em>[${esc(i.variant_name)}]</em>` : ''} × ${i.quantity}</span><span>${formatPrice(i.price * i.quantity)}</span></div>`).join('')}</div>
         <div class="flex-between"><span>Tạm tính</span><span>${formatPrice(o.subtotal)}</span></div>
+        ${Number(o.voucher_discount) > 0 ? `<div class="flex-between" style="color:#059669;"><span>Voucher (${esc(o.voucher_code || '')})</span><span>-${formatPrice(o.voucher_discount)}</span></div>` : ''}
         <div class="flex-between"><span>Phí vận chuyển</span><span>${o.shipping_fee ? formatPrice(o.shipping_fee) : 'Miễn phí'}</span></div>
         <div class="flex-between" style="font-size:16px;"><strong>Tổng</strong><strong class="price-highlight">${formatPrice(o.total_amount)}</strong></div>
         ${isCodDeposit ? `<div class="flex-between" style="font-size:13px;"><span>Cọc trước (${o.deposit_percent || 5}%)</span><strong>${formatPrice(o.deposit_amount)}</strong></div>
