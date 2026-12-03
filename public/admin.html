@@ -70,6 +70,10 @@
           <i class="fa-solid fa-ticket"></i>
           <span>Mã giảm giá (Voucher)</span>
         </button>
+        <button type="button" class="admin-tab-btn" data-target="google-shopping" onclick="switchAdminModule('google-shopping')">
+          <i class="fa-brands fa-google"></i>
+          <span>Google Shopping</span>
+        </button>
 
         <a href="/admin-besi.html" class="admin-tab-btn" style="text-decoration:none;">
           <i class="fa-solid fa-warehouse"></i>
@@ -1136,6 +1140,105 @@
                 </thead>
                 <tbody id="vouchersTableBody">
                   <tr><td colspan="7" style="text-align:center; padding:24px; color:#94a3b8;">Đang tải danh sách voucher...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="admin-module-pane" data-module="google-shopping">
+          <div class="admin-card">
+            <div class="flex-between" style="flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+              <div>
+                <h2 style="margin:0 0 4px;"><i class="fa-brands fa-google" style="color:#2563eb;"></i> Tích hợp Google Shopping &amp; Merchant Center</h2>
+                <p class="help-text" style="margin:0;">Feed XML chuẩn RSS 2.0 (`g:*`), khớp giá biến thể `?variant=...`, tự lọc ngành nhạy cảm và gắn sẵn Google Site Verification + Conversion Ads.</p>
+              </div>
+              <button type="button" class="btn btn-outline" onclick="loadGoogleShopping(true)"><i class="fa-solid fa-rotate"></i> Làm mới Feed</button>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px 14px; border-radius:12px; background:#eff6ff; border:1px solid #bfdbfe; margin-bottom:16px;">
+              <strong style="font-size:13px; color:#1e3a8a;"><i class="fa-solid fa-link"></i> Link Feed cho Google Merchant Center:</strong>
+              <input type="text" id="gmcFeedUrl" readonly style="flex:1; min-width:240px; height:36px; padding:0 10px; border-radius:8px; border:1px solid #93c5fd; background:#fff; font-weight:700; color:#0f172a; font-size:13px;">
+              <button type="button" class="btn btn-outline" onclick="copyGmcFeedUrl()"><i class="fa-regular fa-copy"></i> Sao chép Link</button>
+              <a id="gmcFeedOpenLink" href="/feeds/google-shopping.xml" target="_blank" rel="noopener" class="btn btn-outline"><i class="fa-solid fa-arrow-up-right-from-square"></i> Mở XML</a>
+            </div>
+
+            <div class="spv-kpi-grid">
+              <div class="spv-kpi is-hot"><span>Mục đẩy lên Google Shopping</span><strong id="gmcStatItems">—</strong></div>
+              <div class="spv-kpi"><span>Sản phẩm hợp lệ</span><strong id="gmcStatProducts">—</strong></div>
+              <div class="spv-kpi"><span>Nhận diện được Thương hiệu</span><strong id="gmcStatBrands">—</strong></div>
+              <div class="spv-kpi"><span>Tự loại (hết hàng / nhạy cảm / thiếu ảnh)</span><strong id="gmcStatSkipped">—</strong></div>
+            </div>
+
+            <div style="margin-bottom:18px;">
+              <h3 style="margin:0 0 8px; font-size:15px;"><i class="fa-solid fa-list-check" style="color:#059669;"></i> Kiểm tra điều kiện duyệt Google Merchant Center (tự động từ dữ liệu thật)</h3>
+              <div id="gmcChecklist" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:8px;"></div>
+            </div>
+
+            <form id="gmcConfigForm" onsubmit="saveGoogleShopping(event)" style="padding:16px; background:#f8fafc; border-radius:14px; border:1px solid #e2e8f0; margin-bottom:18px;">
+              <h3 style="margin:0 0 12px; font-size:15px;"><i class="fa-solid fa-sliders"></i> Cấu hình xác minh, đo chuyển đổi &amp; lọc Feed</h3>
+              <div class="pricing-grid">
+                <label class="pricing-field">
+                  <span>Mã xác minh miền (google-site-verification)</span>
+                  <input type="text" id="gmcVerifyCode" maxlength="120" placeholder="Dán chuỗi content từ Google Merchant / Search Console">
+                </label>
+                <label class="pricing-field">
+                  <span>Google Ads / GA4 ID (AW-XXXX hoặc G-XXXX)</span>
+                  <input type="text" id="gmcGa4Id" maxlength="24" placeholder="VD: AW-123456789 hoặc G-XXXXXXXXXX">
+                </label>
+                <label class="pricing-field">
+                  <span>Nhãn chuyển đổi mua hàng (AW-XXXX/Label)</span>
+                  <input type="text" id="gmcAdsConvLabel" maxlength="60" placeholder="VD: AW-123456789/AbCdEfGhIj">
+                </label>
+                <label class="pricing-field">
+                  <span>Giá bán tối thiểu đẩy lên Shopping (đ · 0 = tất cả)</span>
+                  <input type="number" id="gmcMinPrice" min="0" step="5000" value="0">
+                </label>
+                <label class="pricing-field">
+                  <span>Giới hạn số mục Feed tối đa</span>
+                  <input type="number" id="gmcLimit" min="100" max="20000" step="500" value="10000">
+                </label>
+                <div style="display:flex; flex-direction:column; gap:8px; justify-content:center;">
+                  <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+                    <input type="checkbox" id="gmcExcludeRestricted" checked>
+                    <span><strong>Tự loại ngành hàng nhạy cảm / cấm chạy Ads</strong> (bảo vệ tài khoản GMC)</span>
+                  </label>
+                  <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+                    <input type="checkbox" id="gmcIncludeOos">
+                    <span>Bao gồm cả sản phẩm tạm hết hàng (`out_of_stock`)</span>
+                  </label>
+                </div>
+              </div>
+              <div style="margin-top:14px; display:flex; align-items:center; gap:10px;">
+                <button type="submit" class="btn-sync-now" id="gmcSaveBtn"><i class="fa-solid fa-floppy-disk"></i> Lưu cấu hình Google Shopping</button>
+                <span id="gmcSaveMsg" class="help-text"></span>
+              </div>
+            </form>
+
+            <div style="padding:14px 16px; border-radius:12px; background:#fffaf5; border:1px solid #fed7aa; margin-bottom:18px;">
+              <h3 style="margin:0 0 8px; font-size:14.5px; color:#9a3412;"><i class="fa-solid fa-rocket"></i> Hướng dẫn 4 bước chạy Google Shopping dễ nhất</h3>
+              <ol style="margin:0; padding-left:20px; font-size:13px; line-height:1.65; color:#431407;">
+                <li>Vào <strong>Thông tin cửa hàng</strong> điền đủ: Tên doanh nghiệp/HKD, Địa chỉ, Hotline/Zalo (<code>0769888839</code>) và Email thật để không bị lỗi chính sách GMC.</li>
+                <li>Tạo tài khoản <strong>Google Merchant Center</strong> (chọn quốc gia <strong>Việt Nam</strong>, tiền tệ <strong>VND</strong>) → lấy mã xác minh HTML tag dán vào ô <strong>Mã xác minh miền</strong> ở trên và bấm Lưu → quay lại GMC bấm <em>Xác minh trang web</em>.</li>
+                <li>Trong GMC chọn <strong>Sản phẩm → Nguồn cấp dữ liệu → Thêm nguồn sản phẩm từ tệp</strong> → dán link Feed ở trên (<code>https://besi.com.vn/feeds/google-shopping.xml</code>) và đặt lịch tự động lấy hàng ngày.</li>
+                <li>Liên kết <strong>Google Merchant Center → Google Ads</strong>, dán ID <code>AW-XXXX</code> &amp; nhãn chuyển đổi ở trên → tạo chiến dịch <strong>Tối đa hoá hiệu suất (Performance Max)</strong> hoặc <strong>Mua sắm chuẩn (Standard Shopping)</strong> bằng <code>custom_label_0</code> (Flash Sale / Dưới 99K / Giảm từ 20%).</li>
+              </ol>
+            </div>
+
+            <h3 style="margin:0 0 8px; font-size:15px;">Xem trước 6 sản phẩm đầu tiên trong Feed XML</h3>
+            <div class="table-responsive">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>ID / Nhóm</th>
+                    <th>Tên &amp; Ngành hàng</th>
+                    <th>Thương hiệu</th>
+                    <th>Giá &amp; Ship VN</th>
+                    <th>Nhãn chiến dịch</th>
+                  </tr>
+                </thead>
+                <tbody id="gmcSampleBody">
+                  <tr><td colspan="5" style="text-align:center; padding:20px; color:#94a3b8;">Đang tải dữ liệu mẫu...</td></tr>
                 </tbody>
               </table>
             </div>

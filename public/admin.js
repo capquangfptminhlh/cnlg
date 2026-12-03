@@ -169,6 +169,7 @@ const MODULE_META = {
   'customers': ['Khách sỉ & Giá lẻ', 'Duyệt tài khoản khách sỉ (đăng nhập mới thấy giá sỉ) và đặt % giá lẻ cho khách chưa đăng nhập'],
   'store-info': ['Thông tin cửa hàng', 'Tên đăng ký, mã số thuế, địa chỉ, hotline, Zalo… hiện trên trang Giới thiệu, Liên hệ, chính sách và dữ liệu cho Google / AI'],
   'vouchers': ['Mã giảm giá (Voucher)', 'Tạo và quản lý mã giảm giá thật áp dụng ngay tại bước đặt hàng'],
+  'google-shopping': ['Google Shopping & GMC', 'Kết nối Feed XML chuẩn Google Merchant Center, xác minh miền & đo chuyển đổi Google Ads'],
   'techmall': ['Kho TechMall.vn & Giá riêng', 'Đăng nhập đại lý TechMall lấy giá sỉ, cài đặt % lãi riêng và đồng bộ realtime 5 phút/lần']
 };
 
@@ -208,6 +209,7 @@ function switchAdminModule(modName, pushHash = true) {
   if (target === 'reviews') loadReviews();
   if (target === 'product-copy') loadProductCopy();
   if (target === 'vouchers') loadVouchers();
+  if (target === 'google-shopping') loadGoogleShopping();
 }
 
 // ───────────── Thông tin cửa hàng (trang Giới thiệu / Liên hệ / chính sách) ─────────────
@@ -2505,6 +2507,104 @@ async function deleteVoucherAdmin(code) {
   if (!await uiConfirm(`Xoá mã giảm giá "${code}"?`)) return;
   await adminFetch(`/api/admin/vouchers/${encodeURIComponent(code)}`, { method: 'DELETE' });
   loadVouchers();
+}
+
+async function loadGoogleShopping(refresh = false) {
+  try {
+    const res = await adminFetch(`/api/admin/google-shopping${refresh ? '?refresh=1' : ''}`);
+    const json = await res.json();
+    if (!json.success || !json.data) throw new Error(json.error || 'Không tải được dữ liệu Google Shopping');
+    const d = json.data;
+    const urlEl = document.getElementById('gmcFeedUrl');
+    const openEl = document.getElementById('gmcFeedOpenLink');
+    if (urlEl) urlEl.value = d.feedUrl || '';
+    if (openEl && d.feedUrl) openEl.href = d.feedUrl;
+
+    const st = d.stats || {};
+    document.getElementById('gmcStatItems').innerText = (st.exportedItems || 0).toLocaleString('vi-VN');
+    document.getElementById('gmcStatProducts').innerText = (st.exportedProducts || 0).toLocaleString('vi-VN');
+    document.getElementById('gmcStatBrands').innerText = (st.withBrand || 0).toLocaleString('vi-VN');
+    const skipped = (st.skippedOutOfStock || 0) + (st.skippedNoImage || 0) + (st.skippedRestricted || 0) + (st.skippedLowPrice || 0);
+    document.getElementById('gmcStatSkipped').innerText = skipped.toLocaleString('vi-VN');
+
+    const t = d.tracking || {};
+    const s = d.settings || {};
+    document.getElementById('gmcVerifyCode').value = t.googleSiteVerification || '';
+    document.getElementById('gmcGa4Id').value = t.ga4Id || '';
+    document.getElementById('gmcAdsConvLabel').value = t.googleAdsConvLabel || '';
+    document.getElementById('gmcMinPrice').value = s.minPrice || 0;
+    document.getElementById('gmcLimit').value = s.limit || 10000;
+    document.getElementById('gmcExcludeRestricted').checked = s.excludeRestricted !== false;
+    document.getElementById('gmcIncludeOos').checked = !!s.includeOutOfStock;
+
+    const clEl = document.getElementById('gmcChecklist');
+    if (clEl) {
+      clEl.innerHTML = (d.checklist || []).map(item => `
+        <div style="padding:10px 12px; border-radius:10px; border:1px solid ${item.ok ? '#bbf7d0' : '#fed7aa'}; background:${item.ok ? '#f0fdf4' : '#fff7ed'};">
+          <div style="font-weight:700; font-size:13px; color:${item.ok ? '#166534' : '#9a3412'};">
+            <i class="fa-solid ${item.ok ? 'fa-circle-check' : 'fa-triangle-exclamation'}"></i> ${esc(item.label)}
+          </div>
+          <div style="font-size:12px; color:#475569; margin-top:3px;">${esc(item.detail)}</div>
+        </div>`).join('');
+    }
+
+    const sb = document.getElementById('gmcSampleBody');
+    if (sb) {
+      const sample = d.sample || [];
+      sb.innerHTML = sample.length ? sample.map(it => `
+        <tr>
+          <td><strong>${esc(it.id)}</strong>${it.item_group_id ? `<div style="font-size:11px; color:#64748b;">Nhóm: ${esc(it.item_group_id)}</div>` : ''}</td>
+          <td><div><strong>${esc(it.title)}</strong></div><div style="font-size:11.5px; color:#64748b;">${esc(it.product_type)}</div></td>
+          <td>${it.brand ? `<span class="status-pill confirmed">${esc(it.brand)}</span>` : '<span class="status-pill pending">Không hãng (identifier=no)</span>'}</td>
+          <td style="white-space:nowrap;">
+            <strong>${formatPrice(it.sale_price || it.price)}</strong>${it.sale_price ? ` <del style="color:#94a3b8; font-size:11.5px;">${formatPrice(it.price)}</del>` : ''}
+            <div style="font-size:11.5px; color:#64748b;">Ship VN: ${formatPrice(it.shipping_price)}</div>
+          </td>
+          <td><span class="status-pill completed">${esc(it.custom_label_0 || '')}</span></td>
+        </tr>`).join('') : '<tr><td colspan="5" style="text-align:center; padding:20px; color:#94a3b8;">Chưa có sản phẩm phù hợp bộ lọc Feed.</td></tr>';
+    }
+  } catch (e) {
+    uiAlert('Không tải được Google Shopping: ' + e.message);
+  }
+}
+
+async function saveGoogleShopping(ev) {
+  ev.preventDefault();
+  const btn = document.getElementById('gmcSaveBtn');
+  const msg = document.getElementById('gmcSaveMsg');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await adminFetch('/api/admin/google-shopping', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        googleSiteVerification: document.getElementById('gmcVerifyCode').value.trim(),
+        ga4Id: document.getElementById('gmcGa4Id').value.trim(),
+        googleAdsConvLabel: document.getElementById('gmcAdsConvLabel').value.trim(),
+        minPrice: Number(document.getElementById('gmcMinPrice').value) || 0,
+        limit: Number(document.getElementById('gmcLimit').value) || 10000,
+        excludeRestricted: document.getElementById('gmcExcludeRestricted').checked,
+        includeOutOfStock: document.getElementById('gmcIncludeOos').checked
+      })
+    });
+    const json = await res.json();
+    if (!json.success) {
+      if (msg) { msg.style.color = '#dc2626'; msg.innerText = json.error; }
+      return;
+    }
+    if (msg) { msg.style.color = '#059669'; msg.innerText = json.message || 'Đã lưu!'; }
+    loadGoogleShopping(true);
+  } catch (e) {
+    if (msg) { msg.style.color = '#dc2626'; msg.innerText = e.message; }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function copyGmcFeedUrl() {
+  const val = document.getElementById('gmcFeedUrl')?.value || '';
+  if (!val) return;
+  try { await navigator.clipboard.writeText(val); uiAlert('Đã sao chép Link Feed: ' + val); } catch (e) {}
 }
 
 async function restartServer() {

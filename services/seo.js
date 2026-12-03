@@ -147,10 +147,13 @@ function storeName(config, req) {
 
 function trackingScriptsHtml(config) {
   const t = config?.tracking || {};
+  const verify = /^[A-Za-z0-9_-]{10,120}$/.test(String(t.googleSiteVerification || '').trim()) ? String(t.googleSiteVerification).trim() : '';
   const metaId = /^\d{5,22}$/.test(String(t.metaPixelId || '').trim()) ? String(t.metaPixelId).trim() : '';
   const ttId = /^[A-Za-z0-9_-]{5,32}$/.test(String(t.tiktokPixelId || '').trim()) ? String(t.tiktokPixelId).trim() : '';
   const gaId = /^(?:G|AW|GT)-[A-Z0-9]{4,20}$/.test(String(t.ga4Id || '').trim()) ? String(t.ga4Id).trim() : '';
+  const convLabel = /^AW-\d{6,16}\/[A-Za-z0-9_-]{6,40}$/.test(String(t.googleAdsConvLabel || '').trim()) ? String(t.googleAdsConvLabel).trim() : '';
   const parts = [];
+  if (verify) parts.push(`<meta name="google-site-verification" content="${verify}">`);
   if (metaId) {
     parts.push(`<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${metaId}');fbq('track','PageView');</script>`);
   }
@@ -158,7 +161,7 @@ function trackingScriptsHtml(config) {
     parts.push(`<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.load=function(e){var i="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=i;var n=d.createElement("script");n.type="text/javascript";n.async=!0;n.src=i+"?sdkid="+e+"&lib="+t;var a=d.getElementsByTagName("script")[0];a.parentNode.insertBefore(n,a)};ttq.load('${ttId}');ttq.page();}(window,document,'ttq');</script>`);
   }
   if (gaId) {
-    parts.push(`<script async src="https://www.googletagmanager.com/gtag/js?id=${gaId}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaId}');</script>`);
+    parts.push(`<script async src="https://www.googletagmanager.com/gtag/js?id=${gaId}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaId}');${convLabel ? `window.__BESI_ADS_CONV__='${convLabel}';` : ''}</script>`);
   }
   return parts.join('\n  ');
 }
@@ -187,10 +190,18 @@ function renderProductPage(req, product, detail, config, extra = {}) {
   const mimeType = /\.(jpe?g|jfif)$/i.test(image) ? 'image/jpeg' : /\.webp$/i.test(image) ? 'image/webp' : /\.gif$/i.test(image) ? 'image/gif' : 'image/png';
 
   const crumbs = extra.crumbs || [{ name: 'Trang chủ', url: '/' }, { name: product.name }];
+  const activePrice = extra.selectedVariant && Number(extra.selectedVariant.price) > 0 ? Number(extra.selectedVariant.price) : product.price;
+  const activePriceText = `${Number(activePrice).toLocaleString('vi-VN')} đ`;
   const ld = pages.ldScript([
     infoPages.organizationLd(base, config),
     infoPages.returnPolicyLd(base),
-    pages.productLd(base, product, { description: stripSupplierText(stripHtml(detail?.description)) || desc, category: extra.category, reviews: extra.reviews }),
+    pages.productLd(base, product, {
+      description: stripSupplierText(stripHtml(detail?.description)) || desc,
+      category: extra.category,
+      reviews: extra.reviews,
+      shippingFee: extra.shippingFee,
+      selectedVariant: extra.selectedVariant
+    }),
     pages.breadcrumbLd(base, crumbs)
   ]);
   const head = `
@@ -199,20 +210,20 @@ function renderProductPage(req, product, detail, config, extra = {}) {
   <meta name="robots" content="index, follow, max-image-preview:large">
   <link rel="canonical" href="${escAttr(url)}">
   
-  <!-- Open Graph / Zalo / Facebook -->
+  <!-- Open Graph / Zalo / Facebook / Google Shopping -->
   <meta property="og:type" content="website">
   <meta property="og:locale" content="vi_VN">
   <meta property="og:site_name" content="${escAttr(name)}">
   <meta property="og:url" content="${escAttr(url)}">
   <meta property="og:title" content="${escAttr(product.name)}">
-  <meta property="og:description" content="${escAttr(`${priceText} – ${desc}`)}">
+  <meta property="og:description" content="${escAttr(`${activePriceText} – ${desc}`)}">
   <meta property="og:image" content="${escAttr(image)}">
   <meta property="og:image:secure_url" content="${escAttr(image)}">
   <meta property="og:image:type" content="${escAttr(mimeType)}">
   <meta property="og:image:width" content="600">
   <meta property="og:image:height" content="600">
   <meta property="og:image:alt" content="${escAttr(product.name)}">
-  <meta property="product:price:amount" content="${product.price}">
+  <meta property="product:price:amount" content="${activePrice}">
   <meta property="product:price:currency" content="VND">
 
   <!-- Twitter Card / Telegram -->

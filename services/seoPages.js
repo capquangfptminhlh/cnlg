@@ -80,12 +80,13 @@ function productGallery(p, detailGallery) {
 }
 
 /** Bài sản phẩm đầy đủ (bot đọc được; khách dùng JS vẫn thấy popup như cũ). */
-function productArticleHtml({ product: p, gallery: detailGallery, crumbs, descHtml, related = [], category, qaHtml = '' }) {
+function productArticleHtml({ product: p, gallery: detailGallery, crumbs, descHtml, related = [], category, qaHtml = '', selectedVariant = null }) {
   const name = cleanName(p.name);
   const variants = Array.isArray(p.variants) && p.variants.length > 1 ? p.variants : [];
   const prices = variants.length ? variants.map(v => Number(v.price) || 0).filter(x => x > 0) : [Number(p.price) || 0];
   const lo = Math.min(...prices);
   const hi = Math.max(...prices);
+  const displayPrice = selectedVariant && Number(selectedVariant.price) > 0 ? Number(selectedVariant.price) : null;
   const disc = Number(p.discount_percent) > 0 && Number(p.original_price) > Number(p.price);
   const gallery = productGallery(p, detailGallery);
   return `<article class="ssr-product" id="ssrProduct">
@@ -96,10 +97,10 @@ function productArticleHtml({ product: p, gallery: detailGallery, crumbs, descHt
         ${gallery.length > 1 ? `<div class="ssr-thumbs">${gallery.slice(1).map((u, i) => `<img src="${esc(u)}" alt="${esc(name)} – ảnh ${i + 2}" width="72" height="72" loading="lazy" decoding="async">`).join('')}</div>` : ''}
       </div>
       <div class="ssr-product-info">
-        <h1>${esc(name)}</h1>
+        <h1>${esc(name)}${selectedVariant?.name ? ` – ${esc(selectedVariant.name)}` : ''}</h1>
         <p class="ssr-meta">${p.brand ? `Thương hiệu: <a href="${esc(brandPath(p.brand))}">${esc(p.brand)}</a>` : ''}${p.brand && p.sku ? ' · ' : ''}${p.sku ? `Mã: ${esc(p.sku)}` : ''}${category ? ` · Danh mục: <a href="${esc(categoryPath(category))}">${esc(cleanName(category.name))}</a>` : ''}</p>
-        <p class="ssr-price"><strong>${lo === hi ? money(lo) : `${money(lo)} – ${money(hi)}`}</strong>${disc && !variants.length ? ` <del>${money(p.original_price)}</del> <span>-${Number(p.discount_percent)}%</span>` : ''}</p>
-        <p class="ssr-stock${p.in_stock === false ? ' out' : ''}">${p.in_stock === false ? 'Tạm hết hàng' : 'Còn hàng – giao toàn quốc'}</p>
+        <p class="ssr-price"><strong>${displayPrice ? money(displayPrice) : (lo === hi ? money(lo) : `${money(lo)} – ${money(hi)}`)}</strong>${disc && (!variants.length || selectedVariant) ? ` <del>${money(selectedVariant?.original_price || p.original_price)}</del> <span>-${Number(p.discount_percent)}%</span>` : ''}</p>
+        <p class="ssr-stock${(selectedVariant ? selectedVariant.in_stock === false : p.in_stock === false) ? ' out' : ''}">${(selectedVariant ? selectedVariant.in_stock === false : p.in_stock === false) ? 'Tạm hết hàng' : 'Còn hàng – giao toàn quốc'}</p>
         ${variants.length ? `<h2>Phân loại</h2><ul class="ssr-variants">${variants.map(v => `<li>${esc(v.name)} – ${money(v.price)}${v.in_stock === false ? ' (hết hàng)' : ''}</li>`).join('')}</ul>` : ''}
         <ul class="ssr-benefits">
           ${p.warranty ? `<li>Bảo hành: ${esc(stripSupplierText(p.warranty))}</li>` : ''}
@@ -144,26 +145,44 @@ const itemListLd = (base, products, offset = 0) => ({
   itemListElement: products.map((p, i) => ({ '@type': 'ListItem', position: offset + i + 1, url: abs(base, productPath(p)), name: cleanName(p.name) }))
 });
 
-function productLd(base, p, { description, category, reviews } = {}) {
-  const url = abs(base, productPath(p));
+function productLd(base, p, { description, category, reviews, shippingFee = null, selectedVariant = null } = {}) {
+  const baseUrlPath = abs(base, productPath(p));
+  const url = selectedVariant ? `${baseUrlPath}?variant=${encodeURIComponent(selectedVariant.id)}` : baseUrlPath;
   const variants = Array.isArray(p.variants) && p.variants.length > 1 ? p.variants : [];
-  const inStock = p.in_stock !== false;
+  const inStock = selectedVariant ? (p.in_stock !== false && selectedVariant.in_stock !== false) : (p.in_stock !== false);
   const availability = `https://schema.org/${inStock ? 'InStock' : 'OutOfStock'}`;
   const images = [imageOf(p), ...((p.gallery || []).map(g => maskMediaUrl(g.url || g)))].filter((u, i, a) => u && a.indexOf(u) === i).slice(0, 6).map(u => abs(base, u));
   const validUntil = new Date(Date.now() + 30 * 86400e3).toISOString().slice(0, 10);
+  const shipDetails = shippingFee != null ? {
+    '@type': 'OfferShippingDetails',
+    shippingRate: { '@type': 'MonetaryAmount', value: Math.max(0, Math.round(Number(shippingFee) || 0)), currency: 'VND' },
+    shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'VN' },
+    deliveryTime: {
+      '@type': 'ShippingDeliveryTime',
+      handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 1, unitCode: 'DAY' },
+      transitTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 5, unitCode: 'DAY' }
+    }
+  } : undefined;
   let offers;
-  if (variants.length) {
+  if (variants.length && !selectedVariant) {
     const prices = variants.map(v => Number(v.price) || 0).filter(x => x > 0);
-    offers = { '@type': 'AggregateOffer', url, priceCurrency: 'VND', lowPrice: Math.min(...prices), highPrice: Math.max(...prices), offerCount: variants.length, availability };
-  } else {
     offers = {
-      '@type': 'Offer', url, priceCurrency: 'VND', price: Number(p.price) || 0, priceValidUntil: validUntil,
-      availability, itemCondition: 'https://schema.org/NewCondition', seller: { '@id': `${base}/#organization` },
+      '@type': 'AggregateOffer', url: baseUrlPath, priceCurrency: 'VND',
+      lowPrice: Math.min(...prices), highPrice: Math.max(...prices), offerCount: variants.length,
+      availability, seller: { '@id': `${base}/#organization` },
       hasMerchantReturnPolicy: { '@id': `${base}/chinh-sach-doi-tra#policy` }
+    };
+  } else {
+    const offerPrice = selectedVariant && Number(selectedVariant.price) > 0 ? Number(selectedVariant.price) : (Number(p.price) || 0);
+    offers = {
+      '@type': 'Offer', url, priceCurrency: 'VND', price: offerPrice, priceValidUntil: validUntil,
+      availability, itemCondition: 'https://schema.org/NewCondition', seller: { '@id': `${base}/#organization` },
+      hasMerchantReturnPolicy: { '@id': `${base}/chinh-sach-doi-tra#policy` },
+      ...(shipDetails ? { shippingDetails: shipDetails } : {})
     };
   }
   return {
-    '@type': 'Product', '@id': `${url}#product`, name: cleanName(p.name), url, image: images,
+    '@type': 'Product', '@id': `${url}#product`, name: cleanName(selectedVariant?.name ? `${p.name} - ${selectedVariant.name}` : p.name), url, image: images,
     ...(p.sku ? { sku: String(p.sku) } : {}),
     ...(description ? { description: description.slice(0, 500) } : {}),
     ...(p.brand ? { brand: { '@type': 'Brand', name: p.brand } } : {}),

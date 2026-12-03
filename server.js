@@ -44,6 +44,7 @@ const productCopy = require('./services/productCopy');
 const imageOptimizer = require('./services/imageOptimizer');
 const taobaoPublic = require('./services/taobaoPublic');
 const vouchers = require('./services/vouchers');
+const googleShopping = require('./services/googleShopping');
 const taobaoPriceShipping = require('./services/taobaoPriceShipping');
 const taobaoAutoSync = require('./services/taobaoAutoSync');
 const taobaoReview = require('./services/taobaoPreviewReview');
@@ -717,10 +718,17 @@ app.get('/sp/:slugId', async (req, res) => {
     const priceRules = customerPriceRules();
     const bootData = tier === 'wholesale' || !priceRules.enabled ? bootBase : customerPricing.retailizeDeep(bootBase, priceRules);
     if (tier === 'wholesale') res.set('Cache-Control', 'private, no-store');
+    const cfgNow = readConfig();
+    const variantParam = String(req.query.variant || '').trim();
+    const selectedVariant = variantParam && Array.isArray(shown.variants)
+      ? shown.variants.find(v => String(v.id) === variantParam) || null
+      : null;
+    const shippingFee = googleShopping.shippingFeeForItem(selectedVariant ? selectedVariant.price : shown.price, cfgNow.shipping);
     const boot = `<script type="application/json" id="ssrProductData">${JSON.stringify({ ...bootData, description: '' }).replace(/</g, '\\u003c')}</script>`;
-    res.type('html').send(seo.renderProductPage(req, shown, detail, readConfig(), {
+    res.type('html').send(seo.renderProductPage(req, shown, detail, cfgNow, {
       crumbs, category: cat, footerHtml: cachedFooterHtml, reviews: rv, summary: ownCopy ? ownCopy.summary : '',
-      articleHtml: seoPages.productArticleHtml({ product: shown, gallery: detail?.gallery, crumbs, descHtml, related, category: cat, qaHtml: infoPages.productQaHtml(shown, readConfig()) }) + boot
+      selectedVariant, shippingFee,
+      articleHtml: seoPages.productArticleHtml({ product: shown, gallery: detail?.gallery, crumbs, descHtml, related, category: cat, qaHtml: infoPages.productQaHtml(shown, cfgNow), selectedVariant }) + boot
     }));
   } catch (err) {
     res.redirect(302, '/');
@@ -750,6 +758,47 @@ app.get(/^\/sitemap-products-(\d{1,3})\.xml$/, (req, res) => {
 });
 app.get('/favicon.ico', (req, res) => res.type('image/svg+xml').set('Cache-Control', 'public, max-age=86400').sendFile(path.join(__dirname, 'public', 'favicon.svg')));
 app.get('/robots.txt', (req, res) => res.type('text/plain').send(seo.robotsTxt(req)));
+
+let cachedGmcFeed = { at: 0, base: '', xml: '', stats: null, sample: [] };
+function buildGoogleShoppingSnapshot(req, force = false) {
+  ensureCatalogCaches();
+  const base = seo.baseUrl(req);
+  const cfg = readConfig();
+  if (!force && cachedGmcFeed.xml && cachedGmcFeed.base === base && (Date.now() - cachedGmcFeed.at) < 5 * 60e3) {
+    return cachedGmcFeed;
+  }
+  const products = guestPrice(cachedSellable);
+  const detailsMap = new Map();
+  for (const p of products) {
+    const d = savedProductDetail(p.id, p);
+    if (d) detailsMap.set(Number(p.id), d);
+  }
+  const copyMap = productCopy.all();
+  const { items, stats, settings } = googleShopping.buildFeedItems({
+    products,
+    categories: cachedCategoriesList,
+    detailsMap,
+    copyMap,
+    base,
+    config: cfg
+  });
+  const xml = googleShopping.renderFeedXml({
+    items,
+    base,
+    storeName: seo.storeName ? seo.storeName(cfg, req) : (seo.isBesiHost(req) ? 'BESI' : 'Hoàng Minh Store')
+  });
+  cachedGmcFeed = { at: Date.now(), base, xml, stats, settings, sample: items.slice(0, 6) };
+  return cachedGmcFeed;
+}
+
+app.get('/feeds/google-shopping.xml', (req, res) => {
+  try {
+    const snap = buildGoogleShoppingSnapshot(req);
+    res.type('application/xml; charset=utf-8').set('Cache-Control', 'public, max-age=300').send(snap.xml);
+  } catch (err) {
+    res.status(500).type('text/plain').send('Feed error: ' + err.message);
+  }
+});
 
 // Cổng bảo vệ tài nguyên Quản trị phía server: chặn hoàn toàn khách chưa xác thực đọc admin.html / admin.js / CSS nội bộ
 app.use((req, res, next) => {
@@ -2538,7 +2587,9 @@ app.get('/api/admin/tracking', requireAdmin, (req, res) => {
     data: {
       metaPixelId: t.metaPixelId || '',
       tiktokPixelId: t.tiktokPixelId || '',
-      ga4Id: t.ga4Id || ''
+      ga4Id: t.ga4Id || '',
+      googleSiteVerification: t.googleSiteVerification || '',
+      googleAdsConvLabel: t.googleAdsConvLabel || ''
     }
   });
 });
@@ -2548,6 +2599,10 @@ app.post('/api/admin/tracking', requireAdmin, (req, res) => {
   const metaPixelId = String(b.metaPixelId || '').trim();
   const tiktokPixelId = String(b.tiktokPixelId || '').trim();
   const ga4Id = String(b.ga4Id || '').trim().toUpperCase();
+  const cfg = readConfig();
+  const prevT = cfg.tracking || {};
+  const googleSiteVerification = b.googleSiteVerification !== undefined ? String(b.googleSiteVerification || '').trim() : (prevT.googleSiteVerification || '');
+  const googleAdsConvLabel = b.googleAdsConvLabel !== undefined ? String(b.googleAdsConvLabel || '').trim() : (prevT.googleAdsConvLabel || '');
   if (metaPixelId && !/^\d{5,22}$/.test(metaPixelId)) {
     return res.status(400).json({ success: false, error: 'Meta/Facebook Pixel ID chỉ gồm 5–22 chữ số.' });
   }
@@ -2557,10 +2612,74 @@ app.post('/api/admin/tracking', requireAdmin, (req, res) => {
   if (ga4Id && !/^(?:G|AW|GT)-[A-Z0-9]{4,20}$/.test(ga4Id)) {
     return res.status(400).json({ success: false, error: 'Mã Google Analytics / Ads phải dạng G-XXXX hoặc AW-XXXX.' });
   }
-  const cfg = readConfig();
-  cfg.tracking = { metaPixelId, tiktokPixelId, ga4Id };
+  if (googleSiteVerification && !/^[A-Za-z0-9_-]{10,120}$/.test(googleSiteVerification)) {
+    return res.status(400).json({ success: false, error: 'Mã google-site-verification không hợp lệ.' });
+  }
+  if (googleAdsConvLabel && !/^AW-\d{6,16}\/[A-Za-z0-9_-]{6,40}$/.test(googleAdsConvLabel)) {
+    return res.status(400).json({ success: false, error: 'Nhãn chuyển đổi Google Ads phải dạng AW-123456789/AbCdEfGh.' });
+  }
+  cfg.tracking = { metaPixelId, tiktokPixelId, ga4Id, googleSiteVerification, googleAdsConvLabel };
   fs.writeFileSync(CONFIG_FILE, JSON.stringify(cfg, null, 2), 'utf8');
-  res.json({ success: true, data: cfg.tracking, message: 'Đã lưu Pixel bám đuổi – tự động gắn vào toàn bộ trang BESI!' });
+  res.json({ success: true, data: cfg.tracking, message: 'Đã lưu Pixel & Xác minh – tự động gắn vào toàn bộ trang BESI!' });
+});
+
+app.get('/api/admin/google-shopping', requireAdmin, (req, res) => {
+  const cfg = readConfig();
+  const snap = buildGoogleShoppingSnapshot(req, req.query.refresh === '1');
+  const base = seo.baseUrl(req);
+  const storeInfo = infoPages.infoOf(cfg);
+  const checklist = googleShopping.gmcReadinessChecklist({ config: cfg, storeInfo, stats: snap.stats });
+  res.set('Cache-Control', 'no-store').json({
+    success: true,
+    data: {
+      feedUrl: `${base}/feeds/google-shopping.xml`,
+      settings: googleShopping.normalizeFeedSettings(cfg.googleShopping || {}),
+      tracking: {
+        googleSiteVerification: cfg.tracking?.googleSiteVerification || '',
+        ga4Id: cfg.tracking?.ga4Id || '',
+        googleAdsConvLabel: cfg.tracking?.googleAdsConvLabel || ''
+      },
+      stats: snap.stats,
+      sample: snap.sample,
+      checklist
+    }
+  });
+});
+
+app.post('/api/admin/google-shopping', requireAdmin, (req, res) => {
+  const b = req.body || {};
+  const cfg = readConfig();
+  const verify = String(b.googleSiteVerification || '').trim();
+  const ga4Id = String(b.ga4Id || '').trim().toUpperCase();
+  const convLabel = String(b.googleAdsConvLabel || '').trim();
+  if (verify && !/^[A-Za-z0-9_-]{10,120}$/.test(verify)) {
+    return res.status(400).json({ success: false, error: 'Mã xác minh Google không hợp lệ.' });
+  }
+  if (ga4Id && !/^(?:G|AW|GT)-[A-Z0-9]{4,20}$/.test(ga4Id)) {
+    return res.status(400).json({ success: false, error: 'Mã Google Tag phải dạng AW-XXXX hoặc G-XXXX.' });
+  }
+  if (convLabel && !/^AW-\d{6,16}\/[A-Za-z0-9_-]{6,40}$/.test(convLabel)) {
+    return res.status(400).json({ success: false, error: 'Nhãn chuyển đổi phải dạng AW-123456789/AbCdEfGh.' });
+  }
+  cfg.googleShopping = googleShopping.normalizeFeedSettings(b);
+  cfg.tracking = {
+    ...(cfg.tracking || {}),
+    googleSiteVerification: verify,
+    ga4Id,
+    googleAdsConvLabel: convLabel
+  };
+  fs.writeFileSync(CONFIG_FILE, JSON.stringify(cfg, null, 2), 'utf8');
+  cachedGmcFeed.at = 0;
+  const snap = buildGoogleShoppingSnapshot(req, true);
+  res.json({
+    success: true,
+    data: {
+      settings: cfg.googleShopping,
+      stats: snap.stats,
+      checklist: googleShopping.gmcReadinessChecklist({ config: cfg, storeInfo: infoPages.infoOf(cfg), stats: snap.stats })
+    },
+    message: 'Đã lưu cấu hình Google Shopping & làm mới Feed XML!'
+  });
 });
 
 // Chỉ cho sửa các trường cấu hình an toàn; không ghi đè phiên đăng nhập DropBuy

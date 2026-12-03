@@ -3130,13 +3130,14 @@ function openZaloBotForOrder(orderId) {
 const BesiPixel = {
   track(event, data = {}) {
     try {
-      const val = Number(data.value) || 0;
+      const val = Number(data.value ?? data.price) || 0;
       if (typeof window.fbq === 'function') {
         const fbMap = { ViewContent: 'ViewContent', AddToCart: 'AddToCart', InitiateCheckout: 'InitiateCheckout', Purchase: 'Purchase', Search: 'Search' };
         const ev = fbMap[event];
         if (ev) {
           window.fbq('track', ev, {
-            content_ids: data.id ? [String(data.id)] : undefined,
+            content_ids: data.id ? [`BESI-${data.id}`] : undefined,
+            content_type: 'product',
             content_name: data.name || undefined,
             search_string: data.search || undefined,
             num_items: data.num_items || undefined,
@@ -3150,7 +3151,7 @@ const BesiPixel = {
         const ev = ttMap[event];
         if (ev) {
           window.ttq.track(ev, {
-            content_id: data.id ? String(data.id) : undefined,
+            content_id: data.id ? `BESI-${data.id}` : undefined,
             content_name: data.name || undefined,
             query: data.search || undefined,
             value: val > 0 ? val : undefined,
@@ -3160,13 +3161,25 @@ const BesiPixel = {
       }
       if (typeof window.gtag === 'function') {
         const gaMap = { ViewContent: 'view_item', AddToCart: 'add_to_cart', InitiateCheckout: 'begin_checkout', Purchase: 'purchase', Search: 'search' };
+        const pageTypeMap = { ViewContent: 'product', AddToCart: 'cart', InitiateCheckout: 'cart', Purchase: 'purchase', Search: 'searchresults' };
         const ev = gaMap[event];
         if (ev) {
           window.gtag('event', ev, {
             transaction_id: data.orderId || undefined,
             search_term: data.search || undefined,
             value: val > 0 ? val : undefined,
-            currency: 'VND'
+            currency: 'VND',
+            ecomm_prodid: data.id ? `BESI-${data.id}` : undefined,
+            ecomm_pagetype: pageTypeMap[event] || undefined,
+            ecomm_totalvalue: val > 0 ? val : undefined
+          });
+        }
+        if (event === 'Purchase' && window.__BESI_ADS_CONV__ && val > 0) {
+          window.gtag('event', 'conversion', {
+            send_to: window.__BESI_ADS_CONV__,
+            value: val,
+            currency: 'VND',
+            transaction_id: data.orderId || ''
           });
         }
       }
