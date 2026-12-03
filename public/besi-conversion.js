@@ -54,8 +54,9 @@
     article.append(preview,buy);
     return article;
   }
+  let lastRenderKey = '';
   function render(items) {
-    if (loaded || !Array.isArray(items)) return;
+    if (!Array.isArray(items)) return;
     const seen=new Set();
     const candidates=items.filter(p=>{
       const id=Number(p?.id);
@@ -65,12 +66,15 @@
     });
     // Prioritize actual product photographs; blank placeholders decrease trust.
     const photographed=candidates.filter(p=>safeImage(p.image)!==fallback);
-    const cards=photographed.slice(0,3).map(productCard).filter(Boolean);
+    const chosen = photographed.slice(0,3);
+    const key = chosen.map(p => p.id).join(',');
+    if (key && key === lastRenderKey) return;
+    const cards=chosen.map(productCard).filter(Boolean);
     if (cards.length<2) return; // preserve existing quick links if catalog unavailable
     root.replaceChildren(...cards);
     root.hidden=false;
     parent?.classList.add('has-besi-picks');
-    loaded=true;
+    lastRenderKey = key;
   }
   function updateCount(){
     if(!liveCount)return;

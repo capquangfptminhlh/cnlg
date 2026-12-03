@@ -12,6 +12,7 @@ const state = {
   minPrice: '',
   maxPrice: '',
   flashSaleOnly: false,
+  homeSeed: Math.floor(Math.random() * 1e9) + 1,
   cart: [],
   activeOrder: null,
   countdownInterval: null,
@@ -175,6 +176,14 @@ async function fetchProducts(append = false) {
     });
 
     if (state.flashSaleOnly) params.set('flashSale', '1');
+    const isDefaultHomeQuery = state.currentCategory === 'all' &&
+      !state.searchQuery &&
+      state.currentBrand === 'all' &&
+      !state.minPrice &&
+      !state.maxPrice &&
+      !state.flashSaleOnly &&
+      state.sort === 'default';
+    if (isDefaultHomeQuery && state.homeSeed) params.set('seed', state.homeSeed);
     const res = await fetch(`/api/products?${params.toString()}`);
     const json = await res.json();
 
@@ -217,6 +226,16 @@ if (btnLoadMore) {
     btnLoadMore.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang tải thêm sản phẩm...';
     state.currentPage++;
     fetchProducts(true);
+  });
+}
+
+const refreshHomeBtn = document.getElementById('refreshHomeBtn');
+if (refreshHomeBtn) {
+  refreshHomeBtn.addEventListener('click', () => {
+    state.homeSeed = Math.floor(Math.random() * 1e9) + 1;
+    state.currentPage = 1;
+    fetchProducts(false);
+    window.dispatchEvent(new Event('storefront:refresh-featured'));
   });
 }
 

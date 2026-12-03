@@ -56,6 +56,7 @@ const taobaoBrowserPairing = require('./services/taobaoBrowserPairing');
 const taobaoCatalogCaptureSession = require('./services/taobaoCatalogCaptureSession');
 const taobaoBrowserCatalog = require('./services/taobaoBrowserCatalog');
 const storeCatalog = require('./services/catalog');   // DropBuy + các nguồn sỉ khác, chỉ đọc cho trang khách
+const catalogRotation = require('./services/catalogRotation');
 const sources = require('./services/sources');
 const besiMarketplace = require('./services/besi/routes');
 const besiSpecs = require('./services/besi/specIndex');
@@ -218,7 +219,9 @@ function categoryCrumbs(cat) {
 app.get('/', (req, res) => {
   ensureCatalogCaches();
   const base = seo.baseUrl(req);
-  const items = guestPrice(cachedDefaultMixed.slice(0, SSR_PER_PAGE));
+  const homeSeed = catalogRotation.defaultSlotSeed();
+  const rawHome = catalogRotation.sliceHomeCatalog(cachedDefaultInStock, cachedDefaultOutOfStock, 0, SSR_PER_PAGE, homeSeed);
+  const items = guestPrice(rawHome);
   res.type('html').send(seo.renderHomePage(req, readConfig(), storeCatalog.getProducts().length, {
     // Link cũ /?q=…&brand=…: giữ canonical như cũ nhưng không lập chỉ mục (trùng trang tìm kiếm)
     canonicalPath: hasFilterQuery(req) ? undefined : '/',
@@ -873,6 +876,8 @@ let cachedSellable = null;
 let cachedBrandsJson = null;
 let cachedCategoriesJson = null;
 let cachedDefaultMixed = null;
+let cachedDefaultInStock = [];
+let cachedDefaultOutOfStock = [];
 let cachedBrandSet = new Set();
 let cachedCategoriesList = [];
 let cachedBrandsList = [];
@@ -980,9 +985,13 @@ function ensureCatalogCaches() {
     infoPages.supportLinks()
   );
 
-  // 5. Danh sách SP mặc định trang chủ (đã xen kẽ nguồn sỉ & ưu tiên còn hàng)
+  // 5. Danh sách SP mặc định trang chủ (đã xen kẽ nguồn sỉ, trộn đều ngành hàng & ưu tiên còn hàng)
   const mixed = mixSources(sellable);
-  cachedDefaultMixed = [...mixed.filter(p => p.in_stock !== false), ...mixed.filter(p => p.in_stock === false)];
+  const inStockOwn = catalogRotation.interleaveByCategory(mixed.filter(p => p.in_stock !== false && !storeCatalog.sourceOf(p.id)));
+  const inStockOther = catalogRotation.interleaveByCategory(mixed.filter(p => p.in_stock !== false && storeCatalog.sourceOf(p.id)));
+  cachedDefaultInStock = inStockOwn.concat(inStockOther);
+  cachedDefaultOutOfStock = mixed.filter(p => p.in_stock === false);
+  cachedDefaultMixed = [...cachedDefaultInStock, ...cachedDefaultOutOfStock];
   cachedFsData = null; // Huỷ cache flash sale khi catalog đổi
 }
 
@@ -1441,27 +1450,36 @@ app.get('/api/products/discover',rateLimit('besi-discover-search',60e3,70),(req,
 
 app.get('/api/products', (req, res) => {
   try {
-    const { category, search, brand, page = 1, limit = 24, sort = 'default', minPrice, maxPrice, inStock, flashSale } = req.query;
+    const { category, search, brand, page = 1, limit = 24, sort = 'default', minPrice, maxPrice, inStock, flashSale, seed: rawSeed } = req.query;
     ensureCatalogCaches();
     const eff = customerPricing.effectivePrice(req.priceTier, customerPriceRules());
 
-    const isDefaultQuery = (!category || category === 'all') &&
+    const isDefaultBrowse = (!category || category === 'all') &&
       !search &&
       (!brand || brand === 'all') &&
       !minPrice &&
       !maxPrice &&
-      !inStock &&
       !flashSale &&
       sort === 'default';
 
-    let products;
-    if (isDefaultQuery) {
-      products = cachedDefaultMixed;
-    } else {
-      // Never mutate shared cachedSellable while sorting browse results.
-      // Otherwise a price-sort request can silently reorder other visitors'
-      // search results or catalog indexes in the same Node process.
-      products = [...cachedSellable];
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 24));
+    const startIndex = (pageNum - 1) * limitNum;
+
+    if (isDefaultBrowse) {
+      const hasExplicitSeed = rawSeed !== undefined && rawSeed !== '';
+      const seed = catalogRotation.parseSeed(rawSeed);
+      const outPool = inStock === '1' ? [] : cachedDefaultOutOfStock;
+      const total = cachedDefaultInStock.length + outPool.length;
+      const items = catalogRotation.sliceHomeCatalog(cachedDefaultInStock, outPool, startIndex, limitNum, seed).map(publicProduct);
+      res.set('Cache-Control', hasExplicitSeed ? 'public, max-age=15' : 'no-store');
+      return res.json({ success: true, total, page: pageNum, totalPages: Math.ceil(total / limitNum) || 1, data: items });
+    }
+
+    // Never mutate shared cachedSellable while sorting browse results.
+    // Otherwise a price-sort request can silently reorder other visitors'
+    // search results or catalog indexes in the same Node process.
+    let products = [...cachedSellable];
 
       if (category && category !== 'all') {
         const ids = categoryIdsFor(parseInt(category, 10));
@@ -1543,12 +1561,8 @@ app.get('/api/products', (req, res) => {
         products = mixSources(products);
       }
       products = [...products.filter(p => p.in_stock !== false), ...products.filter(p => p.in_stock === false)];
-    }
 
     const total = products.length;
-    const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 24));
-    const startIndex = (pageNum - 1) * limitNum;
     const items = products.slice(startIndex, startIndex + limitNum).map(publicProduct);
 
     res.set('Cache-Control', 'public, max-age=15');
@@ -1604,7 +1618,7 @@ app.get('/api/flash-sale', (req, res) => {
     while (picked.length < 18 && round < 10) {
       for (let i = 0; i < catLists.length && picked.length < 18; i++) {
         const list = catLists[(i + slotIndex) % catLists.length];
-        const idx = (round + (slotIndex % Math.max(1, Math.min(5, list.length)))) % list.length;
+        const idx = (round * 3 + (slotIndex % list.length)) % list.length;
         const cand = list[idx];
         if (cand && !picked.some(x => x.id === cand.id)) picked.push(cand);
       }

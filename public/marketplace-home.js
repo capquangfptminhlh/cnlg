@@ -105,17 +105,18 @@
     updateHeartButtons();
   }
 
-  // "Sản phẩm nổi bật": lấy riêng (không lặp trang đầu của danh sách bên dưới) – SP còn hàng, giảm nhiều nhất
-  // trong 1 trang chọn theo ngày, nên mỗi ngày một nhóm khác. Lỗi mạng → dùng tạm SP đang hiển thị.
+  // "Sản phẩm nổi bật": xoay vòng liên tục mỗi lượt truy cập / bấm đổi gợi ý (không lặp với trang 1).
   let featuredLoaded = false;
   async function loadFeatured() {
     try {
-      const day = Math.floor(Date.now() / 86400000);
-      const res = await fetch('/api/products?inStock=1&limit=12&page=' + (day % 10 + 1));
+      const featSeed = Math.floor(Math.random() * 1e9) + 1;
+      const res = await fetch('/api/products?inStock=1&limit=18&seed=' + featSeed);
       const json = await res.json();
-      const pool = (json.data || []).filter(p => p.image);
-      pool.sort((a, b) => (Number(b.discount_percent) || 0) - (Number(a.discount_percent) || 0));
-      if (pool.length >= 6) { featuredLoaded = true; renderFeatured(pool); }
+      const shownIds = new Set((typeof state !== 'undefined' && Array.isArray(state.products) ? state.products : []).map(x => Number(x.id)));
+      const pool = (json.data || []).filter(p => p.image && !shownIds.has(Number(p.id)));
+      const list = pool.length >= 6 ? pool : (json.data || []).filter(p => p.image);
+      list.sort((a, b) => (Number(b.discount_percent) || 0) - (Number(a.discount_percent) || 0));
+      if (list.length >= 6) { featuredLoaded = true; renderFeatured(list); }
     } catch (_) { /* giữ bản dự phòng */ }
   }
   if (typeof requestIdleCallback !== 'undefined') {
@@ -123,6 +124,7 @@
   } else {
     setTimeout(loadFeatured, 1000);
   }
+  window.addEventListener('storefront:refresh-featured', loadFeatured);
   window.addEventListener('storefront:products', event => {
     if (!featuredLoaded) renderFeatured(event.detail && event.detail.products);
     updateHeartButtons();
