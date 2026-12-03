@@ -868,6 +868,7 @@ async function openProductDetail(productId) {
     rememberProducts([prod]);
     recordRecentlyViewed(prod);
     BesiTracker.trackProduct(prod, 3);
+    BesiPixel.track('ViewContent', { id: prod.id, name: prod.name, price: prod.price });
     state.activeDetailProduct = prod;
     setProductHash(prod);
     const vs = prod.variants || [];
@@ -1346,6 +1347,7 @@ closeDetailModalBtn.addEventListener('click', () => {
   detailRequestVersion++;
   productDetailModal.classList.remove('open');
   clearProductHash();
+  maybeNudgeDetailBounce();
 });
 
 // --- Link sản phẩm thật: /sp/<id>-<slug> (server trả sẵn tiêu đề, ảnh xem trước, dữ liệu cho Google) ---
@@ -1472,6 +1474,7 @@ function addLineToCart(line) {
   trackStep('cart');
   const cached = productCache.get(Number(line.id));
   BesiTracker.trackProduct(cached || line, 6);
+  BesiPixel.track('AddToCart', { id: line.id, name: line.name, price: line.price * line.quantity });
   const existing = state.cart.find(i => i.key === line.key);
   if (existing) {
     existing.quantity = Math.min(50, existing.quantity + line.quantity);
@@ -1601,6 +1604,7 @@ function updateCartUI() {
   if (checkoutBtnText) {
     checkoutBtnText.innerText = state.cart.length > 0 ? 'Đặt ngay · Cọc chỉ 5%' : 'Tiến hành đặt hàng';
   }
+  updateCartRecoveryBar(totalCount, totalAmount, totalSavings);
 
   if (state.cart.length === 0) {
     cartItemsContainer.innerHTML = `
@@ -1639,11 +1643,14 @@ function updateCartUI() {
 function openCartDrawer() {
   cartDrawer.classList.add('open');
   cartBackdrop.style.display = 'block';
+  const rec = document.getElementById('besiCartRecoveryBar');
+  if (rec) rec.hidden = true;
 }
 
 function closeCartDrawer() {
   cartDrawer.classList.remove('open');
   cartBackdrop.style.display = 'none';
+  updateCartUI();
 }
 
 // --- Checkout Modal Flow ---
@@ -2096,7 +2103,13 @@ document.getElementById('retryShippingQuote').addEventListener('click', updateCh
 
 function openCheckoutModal() {
   trackStep('checkout');
+  BesiPixel.track('InitiateCheckout', {
+    value: state.cart.reduce((s, i) => s + i.price * i.quantity, 0),
+    num_items: state.cart.reduce((s, i) => s + i.quantity, 0)
+  });
   closeCartDrawer();
+  const rec = document.getElementById('besiCartRecoveryBar');
+  if (rec) rec.hidden = true;
   checkoutModal.classList.add('open');
   if (provinceSelect.value && wardSelect.disabled) loadWards(provinceSelect.value);
   loadPayOptions();
@@ -2178,6 +2191,7 @@ checkoutForm.addEventListener('submit', async e => {
     checkoutModal.classList.remove('open');
     rememberOrder(json.orderId, customer.phone);
     trackStep('order');
+    BesiPixel.track('Purchase', { orderId: json.orderId, value: Number(json.total_amount) || 0 });
     appliedVoucher = { code: '', discount: 0, title: '' };
     const vInp = document.getElementById('voucherInput');
     if (vInp) vInp.value = '';
@@ -2611,6 +2625,7 @@ function runSearch(){
   state.searchQuery=searchInput.value.trim();
   rememberSearch(state.searchQuery);
   BesiTracker.trackSearch(state.searchQuery);
+  if (state.searchQuery) BesiPixel.track('Search', { search: state.searchQuery });
   state.currentPage=1;
   state.currentBrand='all';
   state.currentCategory='all';
@@ -2941,6 +2956,7 @@ updateCartUI();
 renderRecentViewed();
 renderForYouSection();
 loadStoreVoucherShelf();
+initPersistenceRetargeting();
 fetchCategories();
 loadBrands();
 applyFilterFromUrl({ initial: true, fetch: true, scroll: Boolean(location.search) || /^\/(danh-muc|thuong-hieu|tim-kiem)\//.test(location.pathname) });
@@ -3108,4 +3124,218 @@ function openZaloBotForOrder(orderId) {
   navigator.clipboard?.writeText(orderId).catch(() => {});
   showToast('Đã sao chép mã <strong>' + esc(orderId) + '</strong> – hãy dán gửi vào Zalo Bot!');
   window.open('https://zalo.me/bot.JiCLwQrK', '_blank', 'noopener');
+}
+
+// --- Off-site Ad Pixels & On-Site Persistence Retargeting ---
+const BesiPixel = {
+  track(event, data = {}) {
+    try {
+      const val = Number(data.value) || 0;
+      if (typeof window.fbq === 'function') {
+        const fbMap = { ViewContent: 'ViewContent', AddToCart: 'AddToCart', InitiateCheckout: 'InitiateCheckout', Purchase: 'Purchase', Search: 'Search' };
+        const ev = fbMap[event];
+        if (ev) {
+          window.fbq('track', ev, {
+            content_ids: data.id ? [String(data.id)] : undefined,
+            content_name: data.name || undefined,
+            search_string: data.search || undefined,
+            num_items: data.num_items || undefined,
+            value: val > 0 ? val : undefined,
+            currency: 'VND'
+          });
+        }
+      }
+      if (typeof window.ttq?.track === 'function') {
+        const ttMap = { ViewContent: 'ViewContent', AddToCart: 'AddToCart', InitiateCheckout: 'InitiateCheckout', Purchase: 'CompletePayment', Search: 'Search' };
+        const ev = ttMap[event];
+        if (ev) {
+          window.ttq.track(ev, {
+            content_id: data.id ? String(data.id) : undefined,
+            content_name: data.name || undefined,
+            query: data.search || undefined,
+            value: val > 0 ? val : undefined,
+            currency: 'VND'
+          });
+        }
+      }
+      if (typeof window.gtag === 'function') {
+        const gaMap = { ViewContent: 'view_item', AddToCart: 'add_to_cart', InitiateCheckout: 'begin_checkout', Purchase: 'purchase', Search: 'search' };
+        const ev = gaMap[event];
+        if (ev) {
+          window.gtag('event', ev, {
+            transaction_id: data.orderId || undefined,
+            search_term: data.search || undefined,
+            value: val > 0 ? val : undefined,
+            currency: 'VND'
+          });
+        }
+      }
+    } catch (e) {}
+  }
+};
+window.BesiPixel = BesiPixel;
+
+function updateCartRecoveryBar(totalCount, totalAmount, totalSavings) {
+  const bar = document.getElementById('besiCartRecoveryBar');
+  if (!bar) return;
+  let closed = false;
+  try { closed = sessionStorage.getItem('hm_rec_bar_closed') === '1'; } catch (e) {}
+  const modalOpen = Boolean(
+    cartDrawer?.classList.contains('open') ||
+    checkoutModal?.classList.contains('open') ||
+    document.getElementById('qrModal')?.classList.contains('open')
+  );
+  if (closed || modalOpen || !(totalCount > 0) || !state.cart.length) {
+    bar.hidden = true;
+    return;
+  }
+  const first = state.cart[0];
+  const thumb = document.getElementById('crbThumb');
+  const head = document.getElementById('crbHeadline');
+  const sub = document.getElementById('crbSubline');
+  if (thumb && first?.image) thumb.src = first.image;
+  const savedVoucher = typeof getSavedVoucherCode === 'function' ? getSavedVoucherCode() : '';
+  if (head) {
+    head.innerText = `Bạn còn ${totalCount} SP trong giỏ · ${formatPrice(totalAmount)}`;
+  }
+  if (sub) {
+    const dep = calcCodDeposit(totalAmount);
+    const parts = [`Cọc chỉ ${codDepositPct()}% (~${formatPrice(dep)})`];
+    if (totalSavings > 0) parts.push(`đã rẻ hơn ${formatPrice(totalSavings)}`);
+    if (savedVoucher) parts.push(`sẵn mã ${savedVoucher}`);
+    sub.innerText = parts.join(' · ');
+  }
+  bar.hidden = false;
+}
+
+let detailViewsWithoutAction = 0;
+function maybeNudgeDetailBounce() {
+  detailViewsWithoutAction++;
+  if (detailViewsWithoutAction < 2) return;
+  try {
+    if (sessionStorage.getItem('hm_detail_nudge') === '1') return;
+    sessionStorage.setItem('hm_detail_nudge', '1');
+  } catch (e) {}
+  showToast('Mẹo: Đơn BESI xuất thẳng từ kho — <strong>cọc trước chỉ 5%</strong>, đồng kiểm đúng mẫu mới trả 95%!');
+}
+
+async function openExitRecoveryModal() {
+  const modal = document.getElementById('besiExitModal');
+  if (!modal) return;
+  const anyOpen = [productDetailModal, checkoutModal, cartDrawer, document.getElementById('qrModal'), document.getElementById('trackModal')]
+    .some(el => el && el.classList.contains('open'));
+  if (anyOpen) return;
+
+  const hasCart = state.cart.length > 0;
+  const recent = typeof loadRecentViewed === 'function' ? loadRecentViewed() : [];
+  if (!hasCart && !recent.length) return;
+
+  try {
+    if (sessionStorage.getItem('hm_exit_shown') === '1') return;
+    sessionStorage.setItem('hm_exit_shown', '1');
+  } catch (e) {}
+
+  const titleEl = document.getElementById('erTitle');
+  const subEl = document.getElementById('erSubtitle');
+  const listEl = document.getElementById('erItemsList');
+  const vBox = document.getElementById('erVoucherBox');
+  const primBtn = document.getElementById('erPrimaryBtn');
+
+  if (hasCart) {
+    const amt = state.cart.reduce((s, i) => s + i.price * i.quantity, 0);
+    const dep = calcCodDeposit(amt);
+    if (titleEl) titleEl.innerText = `Khoan đi! Bạn còn ${state.cart.length} món trong giỏ chưa chốt`;
+    if (subEl) subEl.innerText = `Tổng ${formatPrice(amt)} — chỉ cần cọc trước ${codDepositPct()}% (~${formatPrice(dep)}) để giữ hàng xuất kho ngay, mở kiểm tra chuẩn mới trả 95%.`;
+    if (listEl) {
+      listEl.innerHTML = state.cart.slice(0, 4).map(i => `
+        <div class="er-item">
+          <img src="${esc(i.image)}" alt="">
+          <div class="er-item-info">
+            <div class="er-item-name">${esc(i.name)}${i.variant_name ? ` (${esc(i.variant_name)})` : ''}</div>
+            <div class="er-item-meta">${formatPrice(i.price)} × ${i.quantity}</div>
+          </div>
+        </div>`).join('');
+    }
+    if (primBtn) {
+      primBtn.innerHTML = '<i class="fa-solid fa-bolt"></i> Hoàn tất đặt hàng ngay';
+      primBtn.onclick = () => { modal.classList.remove('open'); openCheckoutModal(); };
+    }
+  } else {
+    const top = typeof BesiTracker !== 'undefined' ? BesiTracker.getTopInterest() : null;
+    if (titleEl) titleEl.innerText = top ? `Bạn vừa xem ${top.label} — Muốn giữ mẫu nào trước?` : 'Đừng quên các sản phẩm bạn vừa xem tại BESI!';
+    if (subEl) subEl.innerText = 'Giá bán thẳng từ tổng kho, hỗ trợ cọc chỉ 5% giữ hàng và hoàn cọc 100% trong ngày nếu hết hàng hay sai mô tả.';
+    if (listEl) {
+      listEl.innerHTML = recent.slice(0, 3).map(r => `
+        <div class="er-item">
+          <img src="${esc(r.image)}" alt="">
+          <div class="er-item-info">
+            <div class="er-item-name">${esc(r.name)}</div>
+            <div class="er-item-meta">${formatPrice(r.price)}</div>
+          </div>
+          <button type="button" class="rv-buy" onclick="document.getElementById('besiExitModal').classList.remove('open'); buyNowInstant(${Number(r.id)})">Mua ngay</button>
+        </div>`).join('');
+    }
+    if (primBtn) {
+      primBtn.innerHTML = `<i class="fa-solid fa-bag-shopping"></i> Xem lại "${esc(recent[0].name.slice(0, 20))}…"`;
+      primBtn.onclick = () => { modal.classList.remove('open'); openProductDetail(Number(recent[0].id)); };
+    }
+  }
+
+  if (vBox) {
+    vBox.hidden = true;
+    try {
+      const vr = await (await fetch('/api/vouchers/public')).json();
+      const firstV = vr.success && Array.isArray(vr.data) && vr.data[0];
+      if (firstV) {
+        vBox.hidden = false;
+        vBox.innerHTML = `<span><i class="fa-solid fa-ticket"></i> Có sẵn mã <strong>${esc(firstV.code)}</strong>: ${esc(firstV.title || '')}</span><button type="button" class="svs-save-btn" id="erApplyVoucherBtn">Lưu &amp; Dùng ngay</button>`;
+        document.getElementById('erApplyVoucherBtn')?.addEventListener('click', () => {
+          saveVoucherChoice(firstV.code);
+          modal.classList.remove('open');
+          if (state.cart.length > 0) openCheckoutModal();
+          else showToast(`Đã lưu mã <strong>${esc(firstV.code)}</strong> — tự áp dụng khi đặt hàng!`);
+        });
+      }
+    } catch (e) {}
+  }
+  modal.classList.add('open');
+}
+
+function initPersistenceRetargeting() {
+  document.getElementById('crbSummaryBtn')?.addEventListener('click', () => {
+    if (state.cart.length > 0) openCheckoutModal();
+  });
+  document.getElementById('crbCheckoutBtn')?.addEventListener('click', () => {
+    if (state.cart.length > 0) openCheckoutModal();
+  });
+  document.getElementById('crbCloseBtn')?.addEventListener('click', () => {
+    try { sessionStorage.setItem('hm_rec_bar_closed', '1'); } catch (e) {}
+    const bar = document.getElementById('besiCartRecoveryBar');
+    if (bar) bar.hidden = true;
+  });
+  const exitModal = document.getElementById('besiExitModal');
+  document.getElementById('closeExitModalBtn')?.addEventListener('click', () => exitModal?.classList.remove('open'));
+  document.getElementById('erStayBtn')?.addEventListener('click', () => exitModal?.classList.remove('open'));
+  closeCheckoutBtn?.addEventListener('click', updateCartUI);
+  cancelCheckoutBtn?.addEventListener('click', updateCartUI);
+
+  let baseDocTitle = document.title;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      baseDocTitle = document.title;
+      const cnt = state.cart.reduce((s, i) => s + i.quantity, 0);
+      if (cnt > 0) {
+        document.title = `(${cnt}) Hoàn tất đơn ${STORE_BRAND} — Cọc chỉ 5%!`;
+      }
+    } else if (baseDocTitle) {
+      document.title = baseDocTitle;
+    }
+  });
+
+  const bootAt = Date.now();
+  document.addEventListener('mouseleave', e => {
+    if (e.clientY <= 4 && Date.now() - bootAt >= 8000) {
+      openExitRecoveryModal();
+    }
+  });
 }

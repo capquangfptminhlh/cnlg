@@ -222,6 +222,42 @@ async function loadStoreInfo() {
   } catch (e) {
     uiAlert('Không tải được thông tin cửa hàng: ' + e.message);
   }
+  loadTrackingPixels();
+}
+async function loadTrackingPixels() {
+  try {
+    const json = await (await adminFetch('/api/admin/tracking')).json();
+    if (!json.success || !json.data) return;
+    const m = document.getElementById('trMetaPixelId');
+    const t = document.getElementById('trTiktokPixelId');
+    const g = document.getElementById('trGa4Id');
+    if (m) m.value = json.data.metaPixelId || '';
+    if (t) t.value = json.data.tiktokPixelId || '';
+    if (g) g.value = json.data.ga4Id || '';
+  } catch (e) {}
+}
+async function saveTrackingPixels(ev) {
+  ev.preventDefault();
+  const btn = document.getElementById('trSaveBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await adminFetch('/api/admin/tracking', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        metaPixelId: document.getElementById('trMetaPixelId')?.value.trim() || '',
+        tiktokPixelId: document.getElementById('trTiktokPixelId')?.value.trim() || '',
+        ga4Id: document.getElementById('trGa4Id')?.value.trim() || ''
+      })
+    });
+    const json = await res.json();
+    if (!json.success) throw new Error(json.error);
+    uiAlert(json.message || 'Đã lưu Pixel bám đuổi.');
+  } catch (e) {
+    uiAlert('Không lưu được Pixel: ' + e.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 async function saveStoreInfo(ev) {
   ev.preventDefault();

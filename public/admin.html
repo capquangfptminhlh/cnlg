@@ -538,6 +538,18 @@
                 <button type="submit" class="btn-sync-now" id="siSave"><i class="fa-solid fa-floppy-disk"></i> Lưu thông tin</button>
               </div>
             </form>
+
+            <hr class="divider" style="margin:22px 0;">
+            <h3><i class="fa-solid fa-bullseye" style="color:#ee4d2d;"></i> Pixel Bám Đuổi Quảng Cáo (Retargeting: Facebook · TikTok · Google)</h3>
+            <p class="help-text" style="margin:4px 0 14px;">Gắn ID thật từ trình quản lý quảng cáo để tự động bám đuổi khách từng xem sản phẩm, thêm giỏ hoặc chưa hoàn tất đơn (`ViewContent`, `Search`, `AddToCart`, `InitiateCheckout`, `Purchase`).</p>
+            <form id="trackingPixelForm" class="pricing-grid" onsubmit="saveTrackingPixels(event)">
+              <div class="form-group"><label>Facebook / Meta Pixel ID</label><input type="text" id="trMetaPixelId" maxlength="22" placeholder="VD: 123456789012345"></div>
+              <div class="form-group"><label>TikTok Pixel ID</label><input type="text" id="trTiktokPixelId" maxlength="32" placeholder="VD: CXXXXXXXXXXXXXXX"></div>
+              <div class="form-group"><label>Google Analytics / Ads ID</label><input type="text" id="trGa4Id" maxlength="24" placeholder="VD: G-XXXXXXXXXX hoặc AW-XXXXXXXX"></div>
+              <div class="form-group" style="grid-column: 1 / -1;">
+                <button type="submit" class="btn-sync-now" id="trSaveBtn"><i class="fa-solid fa-floppy-disk"></i> Lưu Pixel bám đuổi</button>
+              </div>
+            </form>
           </div>
         </section>
 

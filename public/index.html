@@ -918,6 +918,42 @@
 
   <div id="toastNotification" class="toast hidden"></div>
 
+  <!-- Thanh bám đuổi giỏ hàng chưa chốt (Persistent Cart Recovery) -->
+  <div class="cart-recovery-bar" id="besiCartRecoveryBar" role="region" aria-label="Nhắc nhớ giỏ hàng" hidden>
+    <div class="crb-main" id="crbSummaryBtn">
+      <img id="crbThumb" src="/besi-logo.svg" alt="" width="44" height="44">
+      <div class="crb-info">
+        <strong id="crbHeadline">Bạn còn sản phẩm trong giỏ</strong>
+        <small id="crbSubline">Cọc trước chỉ 5% · Kiểm tra đúng hàng mới trả 95%</small>
+      </div>
+    </div>
+    <div class="crb-actions">
+      <button type="button" class="crb-cta" id="crbCheckoutBtn">Chốt đơn ngay <i class="fa-solid fa-arrow-right"></i></button>
+      <button type="button" class="crb-close" id="crbCloseBtn" aria-label="Ẩn nhắc nhở">&times;</button>
+    </div>
+  </div>
+
+  <!-- Exit-Intent Recovery Modal (khi khách định rời trang mà còn giỏ/lịch sử xem) -->
+  <div class="modal-backdrop" id="besiExitModal" aria-hidden="true">
+    <div class="modal-dialog exit-recovery-dialog" role="dialog" aria-modal="true" aria-label="Đừng bỏ lỡ sản phẩm bạn đang xem">
+      <button type="button" class="modal-close-icon" id="closeExitModalBtn" aria-label="Đóng">&times;</button>
+      <div class="er-head">
+        <span class="er-kicker"><i class="fa-solid fa-shield-halved"></i> BESI · ĐỒNG KIỂM COD 100%</span>
+        <h3 id="erTitle">Bạn còn sản phẩm đang chờ hoàn tất!</h3>
+        <p id="erSubtitle">Giá từ tổng kho đã rẻ hơn sàn — hỗ trợ cọc chỉ 5% giữ hàng và hoàn cọc 100% nếu hết hàng hay giao sai.</p>
+      </div>
+      <div class="er-list" id="erItemsList"></div>
+      <div class="er-voucher" id="erVoucherBox" hidden></div>
+      <div class="er-footer">
+        <a class="er-zalo" href="https://zalo.me/0769888839" target="_blank" rel="noopener"><i class="fa-solid fa-headset"></i> Hỏi nhanh Zalo 0769888839</a>
+        <div class="er-btns">
+          <button type="button" class="btn-ghost" id="erStayBtn">Xem tiếp</button>
+          <button type="button" class="btn-primary" id="erPrimaryBtn"><i class="fa-solid fa-bolt"></i> Hoàn tất đặt hàng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Footer -->
   <footer class="main-footer">
     <div class="container footer-content flex-between">

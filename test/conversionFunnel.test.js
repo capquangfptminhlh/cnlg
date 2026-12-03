@@ -57,3 +57,39 @@ test('Shopee-style interest tracking & focused recommendations stay intact witho
   assert.match(mhome, /storefront:interest-updated/);
   assert.doesNotMatch(mhome, /BUYERS|vừa săn thành công|vừa chốt đơn|detailViewerCount|SẮP CHÁY KHO/);
 });
+
+test('Retargeting persistence bar, exit-intent modal, and optional Ad Pixels work safely without XSS or fake urgency', () => {
+  const html = read('public/index.html');
+  const app = read('public/app.js');
+  const adminHtml = read('public/admin.html');
+  const adminJs = read('public/admin.js');
+  const serverJs = read('server.js');
+  const seo = require('../services/seo');
+
+  assert.match(html, /id="besiCartRecoveryBar"/);
+  assert.match(html, /id="besiExitModal"/);
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(ids).size, ids.length, 'index.html must not have duplicate IDs');
+
+  assert.match(app, /const BesiPixel\s*=/);
+  assert.match(app, /function updateCartRecoveryBar/);
+  assert.match(app, /async function openExitRecoveryModal/);
+  assert.match(app, /visibilitychange/);
+  assert.match(app, /mouseleave/);
+
+  assert.match(adminHtml, /id="trackingPixelForm"/);
+  assert.match(adminJs, /\/api\/admin\/tracking/);
+  assert.match(serverJs, /\/api\/admin\/tracking/);
+
+  const req = { get: () => 'besi.com.vn', protocol: 'https', originalUrl: '/', query: {}, socket: { remoteAddress: '127.0.0.1' } };
+  const cleanHome = seo.renderHomePage(req, {}, 100, {});
+  assert.doesNotMatch(cleanHome, /connect\.facebook\.net|analytics\.tiktok\.com|googletagmanager\.com/);
+
+  const xssHome = seo.renderHomePage(req, { tracking: { metaPixelId: '<script>alert(1)</script>', tiktokPixelId: 'bad id!', ga4Id: 'G-12345678' } }, 100, {});
+  assert.doesNotMatch(xssHome, /alert\(1\)/);
+  assert.doesNotMatch(xssHome, /analytics\.tiktok\.com/);
+  assert.match(xssHome, /googletagmanager\.com\/gtag\/js\?id=G-12345678/);
+
+  const validMeta = seo.renderHomePage(req, { tracking: { metaPixelId: '1234567890123' } }, 100, {});
+  assert.match(validMeta, /fbq\('init','1234567890123'\)/);
+});

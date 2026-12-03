@@ -2531,6 +2531,38 @@ app.post('/api/admin/store-info', requireAdmin, (req, res) => {
   }
 });
 
+app.get('/api/admin/tracking', requireAdmin, (req, res) => {
+  const t = readConfig().tracking || {};
+  res.set('Cache-Control', 'no-store').json({
+    success: true,
+    data: {
+      metaPixelId: t.metaPixelId || '',
+      tiktokPixelId: t.tiktokPixelId || '',
+      ga4Id: t.ga4Id || ''
+    }
+  });
+});
+
+app.post('/api/admin/tracking', requireAdmin, (req, res) => {
+  const b = req.body || {};
+  const metaPixelId = String(b.metaPixelId || '').trim();
+  const tiktokPixelId = String(b.tiktokPixelId || '').trim();
+  const ga4Id = String(b.ga4Id || '').trim().toUpperCase();
+  if (metaPixelId && !/^\d{5,22}$/.test(metaPixelId)) {
+    return res.status(400).json({ success: false, error: 'Meta/Facebook Pixel ID chỉ gồm 5–22 chữ số.' });
+  }
+  if (tiktokPixelId && !/^[A-Za-z0-9_-]{5,32}$/.test(tiktokPixelId)) {
+    return res.status(400).json({ success: false, error: 'TikTok Pixel ID không hợp lệ.' });
+  }
+  if (ga4Id && !/^(?:G|AW|GT)-[A-Z0-9]{4,20}$/.test(ga4Id)) {
+    return res.status(400).json({ success: false, error: 'Mã Google Analytics / Ads phải dạng G-XXXX hoặc AW-XXXX.' });
+  }
+  const cfg = readConfig();
+  cfg.tracking = { metaPixelId, tiktokPixelId, ga4Id };
+  fs.writeFileSync(CONFIG_FILE, JSON.stringify(cfg, null, 2), 'utf8');
+  res.json({ success: true, data: cfg.tracking, message: 'Đã lưu Pixel bám đuổi – tự động gắn vào toàn bộ trang BESI!' });
+});
+
 // Chỉ cho sửa các trường cấu hình an toàn; không ghi đè phiên đăng nhập DropBuy
 app.post('/api/admin/config', requireAdmin, async (req, res) => {
   try {

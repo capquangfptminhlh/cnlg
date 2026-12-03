@@ -145,6 +145,24 @@ function storeName(config, req) {
   return isBesiHost(req) ? 'BESI' : (config.store?.name || 'Hoàng Minh Store');
 }
 
+function trackingScriptsHtml(config) {
+  const t = config?.tracking || {};
+  const metaId = /^\d{5,22}$/.test(String(t.metaPixelId || '').trim()) ? String(t.metaPixelId).trim() : '';
+  const ttId = /^[A-Za-z0-9_-]{5,32}$/.test(String(t.tiktokPixelId || '').trim()) ? String(t.tiktokPixelId).trim() : '';
+  const gaId = /^(?:G|AW|GT)-[A-Z0-9]{4,20}$/.test(String(t.ga4Id || '').trim()) ? String(t.ga4Id).trim() : '';
+  const parts = [];
+  if (metaId) {
+    parts.push(`<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${metaId}');fbq('track','PageView');</script>`);
+  }
+  if (ttId) {
+    parts.push(`<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.load=function(e){var i="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=i;var n=d.createElement("script");n.type="text/javascript";n.async=!0;n.src=i+"?sdkid="+e+"&lib="+t;var a=d.getElementsByTagName("script")[0];a.parentNode.insertBefore(n,a)};ttq.load('${ttId}');ttq.page();}(window,document,'ttq');</script>`);
+  }
+  if (gaId) {
+    parts.push(`<script async src="https://www.googletagmanager.com/gtag/js?id=${gaId}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaId}');</script>`);
+  }
+  return parts.join('\n  ');
+}
+
 /** HTML trang sản phẩm (index.html + thẻ SEO / OpenGraph tối ưu cho Zalo, Facebook, Messenger) */
 function renderProductPage(req, product, detail, config, extra = {}) {
   const base = baseUrl(req);
@@ -204,6 +222,7 @@ function renderProductPage(req, product, detail, config, extra = {}) {
   <meta name="twitter:image" content="${escAttr(image)}">
 
   ${ld}
+  ${trackingScriptsHtml(config)}
   <script>window.__INITIAL_PRODUCT_ID__ = ${Number(product.id)};</script>`;
   return inject(getTemplate(), { head, top: extra.articleHtml || '', footer: extra.footerHtml || '', demoteHero: true, bodyClass: 'is-product-view' });
 }
@@ -265,7 +284,8 @@ function renderHomePage(req, config, total, extra = {}) {
   <meta name="twitter:description" content="${escAttr(desc)}">
   <meta name="twitter:image" content="${escAttr(ogImage)}">${q ? `
   <meta name="besi:q" content="${escAttr(q)}">` : ''}
-  ${extra.ld || ''}`;
+  ${extra.ld || ''}
+  ${trackingScriptsHtml(config)}`;
   return inject(getTemplate(), {
     head, top: extra.headHtml || '', grid: extra.gridHtml || '', pager: extra.pagerHtml || '',
     footer: extra.footerHtml || '', demoteHero: !!extra.headHtml, bodyClass: extra.bodyClass || ''
