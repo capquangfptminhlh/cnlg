@@ -229,15 +229,86 @@ if (btnLoadMore) {
   });
 }
 
-const refreshHomeBtn = document.getElementById('refreshHomeBtn');
-if (refreshHomeBtn) {
-  refreshHomeBtn.addEventListener('click', () => {
-    state.homeSeed = Math.floor(Math.random() * 1e9) + 1;
-    state.currentPage = 1;
-    fetchProducts(false);
-    window.dispatchEvent(new Event('storefront:refresh-featured'));
-  });
+function triggerHomeShuffle(scrollToCatalog = false) {
+  state.homeSeed = Math.floor(Math.random() * 1e9) + 1;
+  state.currentPage = 1;
+  fetchProducts(false);
+  window.dispatchEvent(new Event('storefront:refresh-featured'));
+  if (scrollToCatalog) document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
 }
+
+const refreshHomeBtn = document.getElementById('refreshHomeBtn');
+if (refreshHomeBtn) refreshHomeBtn.addEventListener('click', () => triggerHomeShuffle(false));
+
+const funnelShuffleBtn = document.getElementById('funnelShuffleBtn');
+if (funnelShuffleBtn) funnelShuffleBtn.addEventListener('click', () => triggerHomeShuffle(true));
+
+// --- Recently Viewed (real browser history only) ---
+const RECENT_KEY = 'hm_recent_v1';
+function loadRecentViewed() {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(list) ? list.filter(i => i && Number.isInteger(Number(i.id)) && Number(i.price) > 0) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function recordRecentlyViewed(prod) {
+  const id = Number(prod?.id);
+  const price = Number(prod?.price);
+  if (!Number.isInteger(id) || id <= 0 || !(price > 0) || prod.in_stock === false) return;
+  const entry = {
+    id,
+    name: String(prod.name || '').slice(0, 120),
+    price,
+    original_price: Number(prod.original_price) || 0,
+    discount_percent: Number(prod.discount_percent) || 0,
+    image: String(prod.image || ''),
+    variant_count: Number(prod.variant_count) || (Array.isArray(prod.variants) ? prod.variants.length : 1),
+    in_stock: true
+  };
+  const next = [entry, ...loadRecentViewed().filter(i => i.id !== id)].slice(0, 8);
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch (e) {}
+  renderRecentViewed();
+}
+
+function renderRecentViewed() {
+  const bar = document.getElementById('recentViewedBar');
+  const track = document.getElementById('recentViewedTrack');
+  if (!bar || !track) return;
+  const items = loadRecentViewed();
+  if (!items.length) { bar.hidden = true; track.innerHTML = ''; return; }
+  for (const item of items) {
+    if (!productCache.has(item.id)) productCache.set(item.id, item);
+  }
+  bar.hidden = false;
+  track.innerHTML = items.map(item => {
+    const save = item.original_price > item.price ? item.original_price - item.price : 0;
+    return `
+      <div class="rv-card">
+        <button type="button" class="rv-card-main" onclick="openProductDetail(${Number(item.id)})">
+          <img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" decoding="async">
+          <div class="rv-info">
+            <span class="rv-name">${esc(item.name)}</span>
+            <div class="rv-price-row">
+              <strong>${formatPrice(item.price)}</strong>
+              ${save >= 1000 ? `<span class="rv-off">-${Math.round((save / item.original_price) * 100)}%</span>` : ''}
+            </div>
+          </div>
+        </button>
+        <div class="rv-actions">
+          <button type="button" class="rv-buy" onclick="buyNowInstant(${Number(item.id)})">Mua ngay</button>
+          <button type="button" class="rv-cart" aria-label="Thêm vào giỏ" onclick="addToCart(${Number(item.id)})"><i class="fa-solid fa-cart-plus"></i></button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+document.getElementById('clearRecentViewedBtn')?.addEventListener('click', () => {
+  try { localStorage.removeItem(RECENT_KEY); } catch (e) {}
+  renderRecentViewed();
+});
 
 // --- Brand Filters ---
 async function loadBrands() {
@@ -496,6 +567,7 @@ async function openProductDetail(productId) {
   if (initial) {
     state.activeDetailProduct = initial;
     setProductHash(initial);
+    recordRecentlyViewed(initial);
     state.selectedGalleryIndex = 0;
     const vs = initial.variants || [];
     const def = vs.find(v => v.is_default && v.in_stock) || vs.find(v => v.id === initial.variation_id && v.in_stock) || vs.find(v => v.in_stock) || null;
@@ -522,6 +594,7 @@ async function openProductDetail(productId) {
 
     const prod = json.data;
     rememberProducts([prod]);
+    recordRecentlyViewed(prod);
     state.activeDetailProduct = prod;
     setProductHash(prod);
     const vs = prod.variants || [];
@@ -697,7 +770,7 @@ function renderDetailModal(prod) {
         <div class="detail-pricing-box">
           <span class="detail-price-main">${formatPrice(price)}</span>
           ${original ? `<span class="detail-price-sub">${formatPrice(original)}</span>` : ''}
-          ${discount > 0 ? `<span class="saving-tag">Tiết kiệm ${discount}%</span>` : ''}
+          ${discount > 0 ? `<span class="saving-tag">Tiết kiệm ${discount}%${original > price ? ` (-${formatPrice(original - price)})` : ''}</span>` : ''}
         </div>
 
         ${!soldOut ? `<div class="detail-eta" id="detailEta">
@@ -732,12 +805,13 @@ function renderDetailModal(prod) {
 
         <div class="detail-actions-row">
           <button class="btn-order-now-large${soldOut ? '' : ' is-urgent-buy'}" onclick="buyFromModalNow()" ${canBuy ? '' : 'disabled'}>
-            ${soldOut ? '<i class="fa-solid fa-ban"></i> Tạm hết hàng' : `<span class="urgent-buy-main"><i class="fa-solid fa-bolt"></i> ${isWholesaleView() ? 'Mua ngay giá sỉ' : 'Mua ngay'}</span>`}
+            ${soldOut ? '<i class="fa-solid fa-ban"></i> Tạm hết hàng' : `<span class="urgent-buy-main"><i class="fa-solid fa-bolt"></i> ${isWholesaleView() ? 'Mua ngay giá sỉ' : 'Mua ngay · Cọc chỉ 5%'}</span>`}
           </button>
           <button class="btn-add-cart-large" onclick="addFromModalToCart()" ${canBuy ? '' : 'disabled'}>
             <i class="fa-solid fa-cart-plus"></i> Thêm vào giỏ
           </button>
         </div>
+        ${!soldOut ? `<div class="detail-funnel-micro"><i class="fa-solid fa-bolt"></i> Chốt nhanh không rủi ro: <strong>cọc giữ hàng 5% (~${formatPrice(Math.round(price * modalQty * 0.05))})</strong> · kiểm tra chuẩn mới trả 95% · Zalo: <a href="https://zalo.me/0769888839" target="_blank" rel="noopener">0769888839</a></div>` : ''}
       </div>
     </div>
 
@@ -1106,13 +1180,16 @@ async function copyProductLink() {
 const lineKey = (id, variationId) => `${id}:${variationId || ''}`;
 
 function cartLine(p, quantity, variant = null) {
+  const unitPrice = variant ? variant.price : p.price;
+  const origPrice = Number(variant ? (variant.original_price || p.original_price) : p.original_price) || 0;
   return {
     key: lineKey(p.id, variant?.id),
     id: p.id,
     variation_id: variant?.id || null,
     variant_name: variant?.name || null,
     name: p.name,
-    price: variant ? variant.price : p.price,
+    price: unitPrice,
+    original_price: origPrice > unitPrice ? origPrice : 0,
     image: variant?.image || p.image,
     quantity
   };
@@ -1124,6 +1201,7 @@ function addLineToCart(line) {
   if (existing) {
     existing.quantity = Math.min(50, existing.quantity + line.quantity);
     existing.price = line.price;
+    existing.original_price = line.original_price || 0;
   } else {
     state.cart.push(line);
   }
@@ -1164,6 +1242,8 @@ async function refreshCartPrices() {
         const v = l.variation_id ? (p.variants || []).find(x => x.id === l.variation_id) : null;
         if (p.in_stock === false || (l.variation_id && (!v || !v.in_stock))) { l.quantity = 0; removed.push(l.name); continue; }
         l.price = v ? v.price : p.price;
+        const orig = Number(v ? (v.original_price || p.original_price) : p.original_price) || 0;
+        l.original_price = orig > l.price ? orig : 0;
         l.name = p.name;
       }
     } catch (e) {}
@@ -1214,6 +1294,10 @@ function updateCartQty(key, delta) {
 function updateCartUI() {
   const totalCount = state.cart.reduce((sum, item) => sum + item.quantity, 0);
   const totalAmount = state.cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
+  const totalSavings = state.cart.reduce((sum, item) => {
+    const orig = Number(item.original_price) || 0;
+    return sum + (orig > item.price ? (orig - item.price) * item.quantity : 0);
+  }, 0);
   saveCart();
 
   cartCount.innerText = totalCount;
@@ -1221,6 +1305,26 @@ function updateCartUI() {
   headerCartTotal.innerText = formatPrice(totalAmount);
   drawerTotalAmount.innerText = formatPrice(totalAmount);
   checkoutBtn.disabled = state.cart.length === 0;
+
+  const savingsRow = document.getElementById('drawerSavingsRow');
+  const savingsAmt = document.getElementById('drawerSavingsAmount');
+  if (savingsRow && savingsAmt) {
+    savingsRow.hidden = !(totalSavings > 0);
+    if (totalSavings > 0) savingsAmt.innerText = `-${formatPrice(totalSavings)}`;
+  }
+  const depositHint = document.getElementById('drawerDepositHint');
+  const depositText = document.getElementById('drawerDepositText');
+  if (depositHint && depositText) {
+    depositHint.hidden = state.cart.length === 0 || !(totalAmount > 0);
+    if (!depositHint.hidden) {
+      const estDeposit = calcCodDeposit(totalAmount);
+      depositText.innerHTML = `Cọc giữ hàng chỉ <strong>${codDepositPct()}% (~${formatPrice(estDeposit)})</strong> · Kiểm tra đúng hàng mới thanh toán 95% còn lại`;
+    }
+  }
+  const checkoutBtnText = document.getElementById('checkoutBtnText');
+  if (checkoutBtnText) {
+    checkoutBtnText.innerText = state.cart.length > 0 ? 'Đặt ngay · Cọc chỉ 5%' : 'Tiến hành đặt hàng';
+  }
 
   if (state.cart.length === 0) {
     cartItemsContainer.innerHTML = `
@@ -1438,6 +1542,16 @@ async function updateCheckoutSummary() {
       <div class="summary-item-price">${formatPrice(i.price * i.quantity)}</div>
     </div>`).join('');
   summarySubtotal.innerText = formatPrice(subtotal);
+  const checkoutSavings = state.cart.reduce((sum, item) => {
+    const orig = Number(item.original_price) || 0;
+    return sum + (orig > item.price ? (orig - item.price) * item.quantity : 0);
+  }, 0);
+  const sumSavRow = document.getElementById('summarySavingsRow');
+  const sumSavAmt = document.getElementById('summarySavingsAmount');
+  if (sumSavRow && sumSavAmt) {
+    sumSavRow.hidden = !(checkoutSavings > 0);
+    if (checkoutSavings > 0) sumSavAmt.innerText = `-${formatPrice(checkoutSavings)}`;
+  }
   const province = provinceSelect.value;
   const seq = ++quoteSeq;
   if (state.cart.length === 0) {
@@ -2322,6 +2436,7 @@ checkoutBtn.addEventListener('click', openCheckoutModal);
 loadProvinces();
 loadCart();
 updateCartUI();
+renderRecentViewed();
 fetchCategories();
 loadBrands();
 applyFilterFromUrl({ initial: true, fetch: true, scroll: Boolean(location.search) || /^\/(danh-muc|thuong-hieu|tim-kiem)\//.test(location.pathname) });

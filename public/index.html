@@ -110,7 +110,7 @@
             <h1>Giá tốt mỗi ngày.<span><em>Mua ngay tại BESI.</em></span></h1>
             <p>Khám phá hàng từ nhiều tổng kho, mua lẻ một món cũng được. Chọn hàng nhanh, giá rõ ràng.</p>
             <a href="#catalog" class="banner-shop-btn">Xem sản phẩm &amp; giá <i class="fa-solid fa-arrow-right"></i></a>
-            <div class="hero-si-pills"><span><i class="fa-solid fa-circle-check"></i> Mua lẻ giá tốt</span><span><i class="fa-solid fa-box-open"></i> Đa ngành hàng</span></div>
+            <div class="hero-si-pills"><span><i class="fa-solid fa-tags"></i> Rẻ hơn sàn 12–20%</span><span><i class="fa-solid fa-shield-halved"></i> Cọc 5% · Hoàn 100% nếu lỗi</span><span><i class="fa-solid fa-box-open"></i> Đồng kiểm COD</span></div>
             <div class="banner-catalog-count" id="besiLiveCount">Đang có <strong id="heroTotalProd">—</strong> sản phẩm để khám phá</div>
             <div class="banner-slides" aria-hidden="true"><span class="active"></span><span></span><span></span></div>
           </div>
@@ -126,7 +126,7 @@
         <div class="market-banner-side">
           <button type="button" class="market-mini-promo promo-coral" data-store-action="flash-sale"><span>⚡ KHU ƯU ĐÃI</span><strong>Flash Sale</strong><small id="promoFlashCount">Xem các deal đang có <i class="fa-solid fa-arrow-right"></i></small><i class="fa-solid fa-bolt" aria-hidden="true"></i></button>
           <button type="button" class="market-mini-promo promo-apricot" data-store-action="under99"><span>🔥 BỘ SƯU TẬP GIÁ TỐT</span><strong>Dưới 99K</strong><small id="promoUnder99Count">Khám phá sản phẩm phù hợp <i class="fa-solid fa-arrow-right"></i></small><i class="fa-solid fa-fire-flame-curved" aria-hidden="true"></i></button>
-          <button type="button" class="market-mini-promo promo-blue" data-store-action="sort-low"><span>💎 DÀNH CHO BẠN</span><strong>Giá tốt mỗi ngày</strong><small>Xem sản phẩm theo mức giá <i class="fa-solid fa-arrow-right"></i></small><i class="fa-solid fa-tags" aria-hidden="true"></i></button>
+          <button type="button" class="market-mini-promo promo-blue" data-store-action="sort-low"><span>💎 GIÁ TỪ KHO · KHÔNG QUA SÀN</span><strong>Giá tốt mỗi ngày</strong><small>Lọc giá thấp trước · Dễ chốt đơn <i class="fa-solid fa-arrow-right"></i></small><i class="fa-solid fa-tags" aria-hidden="true"></i></button>
           <div class="besi-pick-list" id="besiPickList" aria-label="Sản phẩm gợi ý từ hàng đang bán" hidden></div>
         </div>
       </section>
@@ -162,9 +162,28 @@
     </div>
   </section>
 
+  <!-- Phễu Săn Deal Nhanh (1 chạm theo đúng nhu cầu) -->
+  <section class="container besi-funnel-strip" id="besiFunnelStrip" aria-label="Chọn nhanh theo nhu cầu mua">
+    <span class="bfs-label"><i class="fa-solid fa-compass"></i> Bạn muốn xem gì trước?</span>
+    <div class="bfs-actions">
+      <button type="button" class="bfs-pill is-hot" data-store-action="flash-sale"><i class="fa-solid fa-bolt"></i> Flash Sale khung giờ</button>
+      <button type="button" class="bfs-pill is-deal" data-store-action="sort-discount"><i class="fa-solid fa-percent"></i> Giảm sâu nhất</button>
+      <button type="button" class="bfs-pill is-under99" data-store-action="under99"><i class="fa-solid fa-fire-flame-curved"></i> Dễ chốt dưới 99K</button>
+      <button type="button" class="bfs-pill" data-store-action="sort-low"><i class="fa-solid fa-arrow-down-short-wide"></i> Giá thấp trước</button>
+      <button type="button" class="bfs-pill is-shuffle" id="funnelShuffleBtn"><i class="fa-solid fa-shuffle"></i> Đổi lô hàng mới</button>
+    </div>
+  </section>
+
   <!-- Products Main Content -->
   <main class="container main-layout" id="catalog">
-    
+    <!-- Sản phẩm vừa xem (lưu thật từ thao tác xem của khách) -->
+    <section class="recent-viewed-bar" id="recentViewedBar" aria-label="Sản phẩm bạn vừa xem" hidden>
+      <div class="rv-head">
+        <div class="rv-title"><i class="fa-solid fa-clock-rotate-left"></i> <strong>Bạn vừa xem — Chốt ngay kẻo quên</strong><span>Gợi ý lại từ lịch sử xem của bạn</span></div>
+        <button type="button" class="rv-clear" id="clearRecentViewedBtn">Xoá lịch sử</button>
+      </div>
+      <div class="rv-track" id="recentViewedTrack"></div>
+    </section>
 
     <div class="brand-bar" id="brandBar" aria-label="Lọc theo thương hiệu">
       <div class="brand-bar-header">
@@ -544,13 +563,20 @@
       <!-- Injected via JS -->
     </div>
     <div class="drawer-footer">
+      <div class="drawer-savings-row flex-between" id="drawerSavingsRow" hidden>
+        <span><i class="fa-solid fa-tags"></i> Tiết kiệm so với niêm yết:</span>
+        <strong id="drawerSavingsAmount">0 đ</strong>
+      </div>
       <div class="drawer-subtotal flex-between">
         <span class="sub-label">Tạm tính:</span>
         <strong class="sub-amount price-highlight" id="drawerTotalAmount">0 đ</strong>
       </div>
-      <p class="drawer-note"><i class="fa-solid fa-circle-info"></i> Phí vận chuyển sẽ được tính tại bước đặt hàng.</p>
+      <div class="drawer-deposit-hint" id="drawerDepositHint" hidden>
+        <i class="fa-solid fa-shield-halved"></i> <span id="drawerDepositText">Cọc giữ hàng chỉ 5% · Kiểm tra đúng hàng mới thanh toán 95% còn lại</span>
+      </div>
+      <p class="drawer-note"><i class="fa-solid fa-circle-info"></i> Phí ship &amp; ngày giao dự kiến hiện rõ ngay bước đặt hàng.</p>
       <button class="btn-checkout-primary" id="checkoutBtn" disabled>
-        <span>Tiến hành đặt hàng</span>
+        <span id="checkoutBtnText">Tiến hành đặt hàng · Cọc 5%</span>
         <i class="fa-solid fa-arrow-right"></i>
       </button>
     </div>
@@ -625,6 +651,10 @@
           <div class="summary-line flex-between">
             <span>Tạm tính:</span>
             <span id="summarySubtotal">0 đ</span>
+          </div>
+          <div class="summary-line summary-savings flex-between" id="summarySavingsRow" hidden>
+            <span><i class="fa-solid fa-tags"></i> Bạn tiết kiệm được:</span>
+            <strong id="summarySavingsAmount">0 đ</strong>
           </div>
           <div class="summary-line flex-between">
             <span>Phí vận chuyển:</span>

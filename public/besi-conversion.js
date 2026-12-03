@@ -44,8 +44,16 @@
     const summary=document.createElement('span');
     summary.className='besi-pick-summary';
     const title=textEl('span','besi-pick-title',String(item.name||'Sản phẩm BESI').slice(0,115));
+    const priceRow=document.createElement('span');
+    priceRow.className='besi-pick-price-row';
     const cost=textEl('strong','besi-pick-price',price.toLocaleString('vi-VN')+'đ');
-    summary.append(title,cost);preview.append(img,summary);
+    priceRow.append(cost);
+    const orig = Number(item.original_price);
+    const pct = Number(item.discount_percent) || (orig > price ? Math.round((1 - price / orig) * 100) : 0);
+    if (orig > price && pct >= 5) {
+      priceRow.append(textEl('span', 'besi-pick-off', `-${Math.round(pct)}%`));
+    }
+    summary.append(title,priceRow);preview.append(img,summary);
     const buy=document.createElement('button');
     buy.type='button';buy.className='besi-pick-buy';
     buy.dataset.shopBuy=String(id);

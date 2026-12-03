@@ -252,3 +252,47 @@ body.show-adv-filters #advFilters > .besi-universal-finder { margin-top: 4px; }
   .besi-why-trust { padding: 14px; }
   .bwt-head h3 { font-size: 16px; }
 }
+
+.besi-funnel-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin-top: 12px; margin-bottom: 10px; padding: 11px 15px; border-radius: 14px; background: #fff; border: 1px solid #ffe4d6; box-shadow: 0 2px 10px rgba(244, 81, 44, .05); }
+.bfs-label { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 800; color: #1e293b; }
+.bfs-label i { color: #f4512c; }
+.bfs-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.bfs-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; border: 1px solid #e2e8f0; background: #f8fafc; color: #334155; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: transform .15s ease, border-color .15s ease, background .15s ease; }
+.bfs-pill:hover { transform: translateY(-1px); border-color: #f4512c; color: #c2410c; background: #fff7ed; }
+.bfs-pill.is-hot { background: #fff1ed; border-color: #fdba74; color: #c2410c; }
+.bfs-pill.is-deal { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.bfs-pill.is-under99 { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+.bfs-pill.is-shuffle { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+
+.besi-pick-price-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.besi-pick-off { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 6px; background: #fee2e2; color: #dc2626; font-size: 11px; font-weight: 800; }
+
+.recent-viewed-bar { margin-bottom: 18px; padding: 13px 15px; border-radius: 14px; background: #fff; border: 1px solid #e2e8f0; }
+.rv-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.rv-title { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-size: 13.5px; color: #0f172a; }
+.rv-title i { color: #f4512c; }
+.rv-title span { font-size: 12px; color: #64748b; }
+.rv-clear { background: none; border: none; color: #64748b; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.rv-track { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.rv-card { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 8px; border-radius: 11px; border: 1px solid #f1f5f9; background: #f8fafc; }
+.rv-card-main { display: flex; align-items: center; gap: 9px; text-align: left; background: none; border: none; padding: 0; cursor: pointer; width: 100%; }
+.rv-card-main img { width: 50px; height: 50px; border-radius: 8px; object-fit: cover; flex: none; background: #fff; }
+.rv-info { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.rv-name { font-size: 12px; font-weight: 600; color: #1e293b; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
+.rv-price-row { display: flex; align-items: center; gap: 5px; }
+.rv-price-row strong { font-size: 13px; color: #e5481f; }
+.rv-off { padding: 1px 5px; border-radius: 5px; background: #fee2e2; color: #dc2626; font-size: 10.5px; font-weight: 800; }
+.rv-actions { display: flex; gap: 6px; }
+.rv-buy { flex: 1; padding: 5px 8px; border-radius: 7px; border: none; background: #f4512c; color: #fff; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+.rv-cart { width: 30px; padding: 5px; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-size: 12px; cursor: pointer; }
+
+.drawer-savings-row { margin-bottom: 6px; padding: 7px 10px; border-radius: 8px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 12.5px; font-weight: 600; }
+.drawer-savings-row strong { color: #047857; font-size: 13px; }
+.drawer-deposit-hint { display: flex; align-items: flex-start; gap: 7px; margin: 7px 0 4px; padding: 8px 10px; border-radius: 8px; background: #fff7ed; border: 1px solid #fed7aa; color: #7c2d12; font-size: 12px; line-height: 1.4; }
+.drawer-deposit-hint i { color: #ea580c; margin-top: 2px; flex: none; }
+.summary-savings { color: #047857; font-weight: 700; }
+.summary-savings strong { color: #059669; }
+.detail-funnel-micro { margin-top: 8px; padding: 7px 10px; border-radius: 8px; background: #fff7ed; border: 1px solid #fed7aa; color: #7c2d12; font-size: 12px; line-height: 1.45; }
+.detail-funnel-micro i { color: #ea580c; margin-right: 4px; }
+.detail-funnel-micro a { color: #c2410c; font-weight: 700; text-decoration: none; }
+.detail-funnel-micro a:hover { text-decoration: underline; }
