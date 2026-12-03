@@ -708,10 +708,14 @@ function renderDetailModal(prod) {
 
         <div class="detail-social" id="detailSocial" hidden></div>
         <ul class="detail-trust" aria-label="Cam kết khi mua">
-          <li><i class="fa-solid fa-box-open" aria-hidden="true"></i><span><b>Kiểm tra hàng</b> rồi mới trả tiền</span></li>
-          <li><i class="fa-solid fa-rotate-left" aria-hidden="true"></i><span><b>Đổi trả 7 ngày</b> nếu lỗi, giao sai</span></li>
-          <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><span><b>${esc(/^Không/i.test(activeWarranty) ? 'Đồng kiểm khi nhận' : activeWarranty)}</b></span></li>
+          <li><i class="fa-solid fa-box-open" aria-hidden="true"></i><span><b>Đồng kiểm 100%</b> đúng mẫu mới trả tiền</span></li>
+          <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><span><b>Hoàn cọc 100%</b> nếu hết hàng hoặc giao sai</span></li>
+          <li><i class="fa-solid fa-rotate-left" aria-hidden="true"></i><span><b>Đổi trả 7 ngày</b> · ${esc(/^Không/i.test(activeWarranty) ? 'Shop chịu phí ship lỗi' : activeWarranty)}</span></li>
         </ul>
+        <div class="detail-why-besi">
+          <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+          <span>Xuất thẳng tổng kho — <strong>không qua 12–20% phí sàn</strong> nên giá tốt hơn sàn TMĐT. Hỗ trợ đơn hàng: <a href="https://zalo.me/0769888839" target="_blank" rel="noopener"><strong>Zalo 0769888839</strong></a></span>
+        </div>
 
         ${renderVariantPicker(prod)}
         ${needsChoice && !v ? '<div class="variant-hint"><i class="fa-solid fa-hand-pointer"></i> Vui lòng chọn phân loại</div>' : ''}
@@ -1684,7 +1688,7 @@ function showQr(data) {
   }
   if (alertText) {
     alertText.innerHTML = isCodDeposit
-      ? 'Vui lòng chuyển khoản cọc trước 5% theo <strong>chính xác số tiền và nội dung chuyển khoản</strong> để xác nhận đơn COD. Phần còn lại sẽ thanh toán khi nhận hàng.'
+      ? 'Vui lòng chuyển khoản cọc trước 5% theo <strong>chính xác số tiền và nội dung chuyển khoản</strong> để xác nhận đơn COD. Phần còn lại thanh toán khi nhận hàng — <strong>cam kết hoàn cọc 100% trong ngày</strong> qua Zalo 0769888839 nếu hết hàng hoặc không đúng mô tả.'
       : 'Vui lòng chuyển <strong>chính xác số tiền và nội dung chuyển khoản</strong>. Đơn hàng được xuất kho ngay khi cửa hàng xác nhận đã nhận tiền.';
   }
   if (isCodDeposit && reportPaidBtn && !reportPaidBtn.disabled) {

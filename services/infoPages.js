@@ -64,7 +64,7 @@ function faqItems(info, stats) {
     ['Giá sỉ và giá lẻ khác nhau thế nào?', 'Khách chưa đăng nhập thấy giá lẻ. Khách sỉ đăng ký tài khoản (số điện thoại + mật khẩu), được cửa hàng duyệt, rồi đăng nhập sẽ thấy và đặt hàng theo giá sỉ.'],
     ['Làm sao đăng ký khách sỉ?', 'Bấm nút "Khách sỉ – Đăng nhập" ở đầu trang, chọn Đăng ký, nhập số điện thoại, họ tên, tên shop và mật khẩu. Tài khoản ở trạng thái chờ duyệt; sau khi cửa hàng duyệt, đăng nhập lại là thấy giá sỉ.'],
     ['Có được kiểm tra hàng trước khi thanh toán không?', 'Có. Khi chọn thanh toán khi nhận hàng (COD), bạn được kiểm tra hàng rồi mới trả tiền cho nhân viên giao hàng.'],
-    ['BESI có những hình thức thanh toán nào?', 'Thanh toán khi nhận hàng (COD) và chuyển khoản qua mã VietQR. Với chuyển khoản, cửa hàng xác nhận đơn khi nhận được tiền.'],
+    ['BESI có những hình thức thanh toán nào?', 'Thanh toán khi nhận hàng (COD – chuyển khoản cọc trước 5% để xác nhận giữ hàng, 95% còn lại kiểm tra hàng rồi trả shipper) hoặc chuyển khoản qua mã VietQR. Hoàn cọc 100% trong ngày nếu hết hàng hoặc giao sai.'],
     ['Bao lâu thì nhận được hàng?', 'Thường 1–2 ngày nếu kho và bạn cùng tỉnh, 2–3 ngày trong cùng miền, 3–5 ngày giữa hai miền Bắc – Nam, cộng thời gian kho chuẩn bị hàng. Đơn chốt trước 16h thường được bàn giao vận chuyển trong ngày. Ngày giao dự kiến hiện ngay khi đặt hàng.'],
     ['Phí vận chuyển tính thế nào?', 'Phí ship tính theo địa chỉ nhận và khối lượng đơn, hiện đầy đủ ở bước đặt hàng trước khi bạn xác nhận. Đơn có hàng từ nhiều kho có thể được chia thành nhiều kiện giao riêng.'],
     ['Làm sao theo dõi đơn hàng?', 'Bấm "Theo dõi đơn hàng" ở đầu trang, nhập mã đơn và số điện thoại đặt hàng để xem trạng thái, mã vận đơn và ngày giao dự kiến. Khách sỉ đã đăng nhập xem ở mục "Đơn hàng của tôi".'],
@@ -136,15 +136,16 @@ const PAGES = {
       <p>Bạn được kiểm tra hàng trước khi thanh toán (COD). Nếu hàng giao sai, thiếu hoặc hư hỏng do vận chuyển, hãy báo cửa hàng theo <a href="/chinh-sach-doi-tra">chính sách đổi trả</a>.</p>`
   },
   'hinh-thuc-thanh-toan': {
-    title: 'Hình thức thanh toán – COD và chuyển khoản VietQR | BESI', nav: 'Thanh toán',
-    desc: () => 'Thanh toán trên BESI: COD – kiểm tra hàng rồi trả tiền, hoặc chuyển khoản VietQR được xác nhận tự động.',
+    title: 'Hình thức thanh toán – COD cọc 5% và chuyển khoản VietQR | BESI', nav: 'Thanh toán',
+    desc: () => 'Thanh toán trên BESI: COD cọc trước 5% (95% kiểm tra hàng mới trả, hoàn cọc 100% nếu hết hàng/giao sai), hoặc chuyển khoản VietQR xác nhận tự động.',
     body: () => `
-      <h2>1. Thanh toán khi nhận hàng (COD)</h2>
-      <p>Bạn kiểm tra hàng rồi trả tiền mặt cho nhân viên giao hàng. Không cần trả trước.</p>
+      <h2>1. Thanh toán khi nhận hàng (COD · Cọc trước 5%)</h2>
+      <p>Để ưu tiên đóng gói và giữ hàng xuất kho ngay, bạn chuyển khoản cọc trước <strong>5% giá trị đơn hàng</strong> (tiền cọc được trừ thẳng vào tổng đơn). Khi nhận hàng, bạn mở kiểm tra đúng mẫu, đúng số lượng rồi thanh toán <strong>95% còn lại</strong> cho nhân viên giao hàng.</p>
+      <p><strong>Cam kết hoàn cọc 100%:</strong> Nếu kho hết hàng, giao trễ quá hẹn, hoặc sản phẩm không đúng mô tả, cửa hàng hoàn lại 100% tiền cọc trong ngày qua Zalo hỗ trợ đơn hàng <strong>0769888839</strong>.</p>
       <h2>2. Chuyển khoản qua mã VietQR</h2>
-      <p>Sau khi đặt hàng, trang thanh toán hiện mã VietQR với đúng số tiền và nội dung chuyển khoản. Quét mã bằng ứng dụng ngân hàng; cửa hàng xác nhận đơn khi nhận được tiền và màn hình tự cập nhật.</p>
-      <h2>Giá và phí</h2>
-      <p>Tổng tiền gồm giá sản phẩm và phí vận chuyển, hiện đầy đủ trước khi bạn xác nhận đặt hàng. Giá được kiểm tra lại với kho ngay lúc đặt; nếu giá hoặc tồn kho vừa thay đổi, hệ thống báo để bạn xác nhận lại trước khi tạo đơn.</p>`
+      <p>Sau khi đặt hàng, trang thanh toán hiện mã VietQR với đúng số tiền và nội dung chuyển khoản. Quét mã bằng ứng dụng ngân hàng; cửa hàng xác nhận đơn tự động khi nhận được tiền.</p>
+      <h2>Vì sao giá trên BESI rẻ hơn sàn TMĐT?</h2>
+      <p>Các sàn TMĐT thu nhiều lớp phí sàn, thanh toán và quảng cáo (12–20%). BESI xuất hàng thẳng từ tổng kho, không mất phí sàn trung gian nên phần chênh lệch được giảm trực tiếp vào giá bán.</p>`
   },
   'chinh-sach-doi-tra': {
     title: `Chính sách đổi trả ${POLICY.returnDays} ngày | BESI`, nav: 'Đổi trả',
@@ -367,9 +368,9 @@ function productQaHtml(product, cfg) {
   const w = product.warranty ? `Bảo hành ${esc(String(product.warranty).replace(/^bảo hành\s*/i, ''))}; cửa hàng tiếp nhận bảo hành thay bạn.` : 'Thời hạn bảo hành theo sản phẩm; cửa hàng tiếp nhận bảo hành thay bạn.';
   const qa = [
     ['Bao lâu nhận được hàng?', 'Thường 1–5 ngày tuỳ khoảng cách (ngày giao dự kiến hiện khi đặt hàng). Đơn chốt trước 16h thường được gửi đi trong ngày.'],
-    ['Có được kiểm tra hàng trước khi trả tiền?', 'Có, khi chọn thanh toán khi nhận hàng (COD).'],
-    ['Bảo hành thế nào?', `${w} <a href="/chinh-sach-bao-hanh">Xem chính sách bảo hành</a>.`],
-    ['Hàng lỗi hoặc giao sai thì sao?', `Đổi trả trong ${POLICY.returnDays} ngày, cửa hàng chịu phí vận chuyển. <a href="/chinh-sach-doi-tra">Xem chính sách đổi trả</a>.`]
+    ['Có được kiểm tra hàng trước khi trả tiền?', 'Có. Khách chọn COD (cọc trước 5% để giữ hàng xuất kho, cam kết hoàn cọc 100% nếu hết hàng hoặc giao sai) được kiểm tra hàng trước khi thanh toán 95% còn lại.'],
+    ['Vì sao giá trên BESI tốt hơn sàn TMĐT?', 'BESI xuất hàng trực tiếp từ tổng kho, không mất 12–20% phí sàn trung gian và giữ nguyên bảo hành. Cần hỗ trợ đơn hàng nhắn Zalo 0769888839.'],
+    ['Bảo hành và đổi trả thế nào?', `${w} Đổi trả trong ${POLICY.returnDays} ngày nếu lỗi/giao sai (cửa hàng chịu phí vận chuyển). <a href="/chinh-sach-doi-tra">Xem chính sách đổi trả</a>.`]
   ];
   void info;
   return `<section class="ssr-qa"><h2>Hỏi đáp nhanh</h2>${qa.map(([q, a]) => `<h3>${esc(q)}</h3><p>${a}</p>`).join('')}</section>`;
