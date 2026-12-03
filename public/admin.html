@@ -934,66 +934,189 @@
           <div class="admin-card">
             <div class="flex-between" style="flex-wrap:wrap; gap:12px; margin-bottom:14px;">
               <div>
-                <h2 style="margin:0 0 4px;"><i class="fa-solid fa-ticket" style="color:#f4512c;"></i> Quản lý Mã giảm giá (Voucher)</h2>
-                <p class="help-text" style="margin:0;">Tạo mã giảm giá thật theo % hoặc số tiền cố định. Nên đặt đơn tối thiểu phù hợp mức lãi để tự đặt đơn qua kho luôn có lãi.</p>
+                <h2 style="margin:0 0 4px;"><i class="fa-solid fa-ticket" style="color:#ee4d2d;"></i> Kênh Người Bán · Quản lý Mã Giảm Giá</h2>
+                <p class="help-text" style="margin:0;">Thiết lập Voucher Toàn Shop, Theo Sản Phẩm, Ngành Hàng hoặc Freeship — xem trước hiển thị ngay như Shopee.</p>
               </div>
-              <button type="button" class="btn btn-outline" onclick="loadVouchers()"><i class="fa-solid fa-rotate"></i> Tải lại</button>
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="btn btn-outline" onclick="resetVoucherForm()"><i class="fa-solid fa-file-circle-plus"></i> Tạo mã mới</button>
+                <button type="button" class="btn btn-outline" onclick="loadVouchers()"><i class="fa-solid fa-rotate"></i> Tải lại</button>
+              </div>
             </div>
 
-            <form id="voucherAdminForm" class="pricing-grid" onsubmit="saveVoucherAdmin(event)" style="margin-bottom:18px; padding:14px; background:#f8fafc; border-radius:12px; border:1px solid #e2e8f0;">
-              <label class="pricing-field">
-                <span>Mã voucher (3–24 ký tự)</span>
-                <input type="text" id="vCode" placeholder="VD: BESI10" maxlength="24" style="text-transform:uppercase; font-weight:700;" required>
-              </label>
-              <label class="pricing-field">
-                <span>Mô tả ngắn cho khách</span>
-                <input type="text" id="vTitle" placeholder="VD: Giảm 10% tối đa 30K đơn từ 150K" maxlength="120">
-              </label>
-              <label class="pricing-field">
-                <span>Loại giảm</span>
-                <select id="vType">
-                  <option value="percent">Giảm theo % giá trị hàng</option>
-                  <option value="fixed">Giảm số tiền cố định (đ)</option>
-                </select>
-              </label>
-              <label class="pricing-field">
-                <span>Mức giảm (% hoặc đ)</span>
-                <input type="number" id="vValue" min="1" step="1" placeholder="10 hoặc 20000" required>
-              </label>
-              <label class="pricing-field">
-                <span>Giảm tối đa (đ, nếu loại % — 0 = không giới hạn)</span>
-                <input type="number" id="vMaxDiscount" min="0" step="1000" value="0">
-              </label>
-              <label class="pricing-field">
-                <span>Đơn tối thiểu tiền hàng (đ)</span>
-                <input type="number" id="vMinOrder" min="0" step="10000" value="0">
-              </label>
-              <label class="pricing-field">
-                <span>Số lượt tối đa (0 = không giới hạn)</span>
-                <input type="number" id="vMaxUses" min="0" step="1" value="0">
-              </label>
-              <label class="pricing-field">
-                <span>Hết hạn hết ngày (để trống = không hết hạn)</span>
-                <input type="date" id="vExpiresAt">
-              </label>
-              <label class="pricing-field" style="flex-direction:row; align-items:center; gap:8px;">
-                <input type="checkbox" id="vPublicHint" checked>
-                <span>Hiện gợi ý công khai tại ô đặt hàng</span>
-              </label>
-              <div style="display:flex; align-items:flex-end; gap:10px;">
-                <button type="submit" class="btn-sync-now"><i class="fa-solid fa-plus"></i> Lưu mã voucher</button>
-                <span id="voucherAdminMsg" class="help-text"></span>
-              </div>
-            </form>
+            <div class="spv-kpi-grid">
+              <div class="spv-kpi is-hot"><span>Đang diễn ra</span><strong id="spvStatActive">0</strong></div>
+              <div class="spv-kpi"><span>Sắp diễn ra</span><strong id="spvStatUpcoming">0</strong></div>
+              <div class="spv-kpi"><span>Tổng lượt đã dùng</span><strong id="spvStatUsed">0</strong></div>
+              <div class="spv-kpi"><span>Tổng tiền đã giảm cho khách</span><strong id="spvStatDiscounted">0đ</strong></div>
+            </div>
+
+            <div class="spv-type-grid" id="spvTypeCards">
+              <button type="button" class="spv-type-card active" data-vmode="shop" onclick="selectVoucherMode('shop')">
+                <span class="spv-type-ico"><i class="fa-solid fa-store"></i></span>
+                <div><strong>Voucher Toàn Shop</strong><small>Áp dụng cho tất cả sản phẩm trên BESI</small></div>
+              </button>
+              <button type="button" class="spv-type-card" data-vmode="product" onclick="selectVoucherMode('product')">
+                <span class="spv-type-ico"><i class="fa-solid fa-box-open"></i></span>
+                <div><strong>Voucher Sản Phẩm</strong><small>Chỉ áp dụng cho danh sách SP bạn chọn</small></div>
+              </button>
+              <button type="button" class="spv-type-card" data-vmode="category" onclick="selectVoucherMode('category')">
+                <span class="spv-type-ico"><i class="fa-solid fa-layer-group"></i></span>
+                <div><strong>Voucher Ngành Hàng</strong><small>Chỉ áp dụng theo từng danh mục</small></div>
+              </button>
+              <button type="button" class="spv-type-card" data-vmode="shipping" onclick="selectVoucherMode('shipping')">
+                <span class="spv-type-ico"><i class="fa-solid fa-truck-fast"></i></span>
+                <div><strong>Voucher Freeship</strong><small>Hỗ trợ giảm trực tiếp phí vận chuyển</small></div>
+              </button>
+            </div>
+
+            <div class="spv-presets">
+              <span class="spv-presets-lbl"><i class="fa-solid fa-wand-magic-sparkles"></i> Mẫu Shopee tạo nhanh:</span>
+              <button type="button" class="spv-preset-btn" onclick="applyVoucherPreset('pct10')">⚡ Giảm 10% tối đa 30K (Đơn 199K)</button>
+              <button type="button" class="spv-preset-btn" onclick="applyVoucherPreset('fix20k')">🔥 Giảm thẳng 20K (Đơn 149K)</button>
+              <button type="button" class="spv-preset-btn" onclick="applyVoucherPreset('ship15k')">🚚 Freeship 15K (Đơn 99K)</button>
+              <button type="button" class="spv-preset-btn" onclick="applyVoucherPreset('new15k')">🎉 Chào khách mới giảm 15K</button>
+            </div>
+
+            <div class="spv-builder-grid">
+              <form id="voucherAdminForm" class="spv-form-panel" onsubmit="saveVoucherAdmin(event)">
+                <div class="spv-sec-title"><i class="fa-solid fa-circle-info"></i> 1. Thông tin cơ bản</div>
+                <div class="pricing-grid">
+                  <label class="pricing-field">
+                    <span>Tên chương trình giảm giá (hiển thị cho khách)</span>
+                    <input type="text" id="vTitle" placeholder="VD: Siêu Sale Giảm 10% tối đa 30K" maxlength="120">
+                  </label>
+                  <label class="pricing-field">
+                    <span>Mã Voucher (3–24 ký tự A–Z, 0–9)</span>
+                    <div class="spv-code-wrap">
+                      <input type="text" id="vCode" placeholder="VD: BESI10" maxlength="24" style="text-transform:uppercase; font-weight:700;" required>
+                      <button type="button" class="spv-rand-btn" onclick="generateRandomVoucherCode()"><i class="fa-solid fa-dice"></i> Ngẫu nhiên</button>
+                    </div>
+                  </label>
+                  <label class="pricing-field">
+                    <span>Thời gian bắt đầu (tuỳ chọn)</span>
+                    <input type="datetime-local" id="vStartsAt">
+                  </label>
+                  <label class="pricing-field">
+                    <span>Thời gian kết thúc (tuỳ chọn)</span>
+                    <input type="datetime-local" id="vExpiresAt">
+                    <div class="spv-quick-dates">
+                      <button type="button" onclick="setVoucherDurationDays(3)">+3 ngày</button>
+                      <button type="button" onclick="setVoucherDurationDays(7)">+7 ngày</button>
+                      <button type="button" onclick="setVoucherDurationDays(30)">+30 ngày</button>
+                      <button type="button" onclick="clearVoucherDates()">Không hạn</button>
+                    </div>
+                  </label>
+                </div>
+
+                <div class="spv-sec-title"><i class="fa-solid fa-tags"></i> 2. Thiết lập mức giảm &amp; Giới hạn</div>
+                <div class="pricing-grid">
+                  <label class="pricing-field">
+                    <span>Hình thức giảm</span>
+                    <select id="vType">
+                      <option value="percent">Theo phần trăm (%)</option>
+                      <option value="fixed">Số tiền cố định (đ)</option>
+                      <option value="shipping">Hỗ trợ phí vận chuyển (Freeship)</option>
+                    </select>
+                  </label>
+                  <label class="pricing-field">
+                    <span id="vValueLabel">Mức giảm (% hoặc đ)</span>
+                    <input type="number" id="vValue" min="1" step="1" placeholder="10 hoặc 20000" required>
+                  </label>
+                  <label class="pricing-field" id="vMaxDiscountWrap">
+                    <span>Giảm tối đa (đ · 0 = không giới hạn)</span>
+                    <input type="number" id="vMaxDiscount" min="0" step="1000" value="0">
+                  </label>
+                  <label class="pricing-field">
+                    <span>Giá trị đơn hàng tối thiểu (đ)</span>
+                    <input type="number" id="vMinOrder" min="0" step="10000" value="0">
+                  </label>
+                  <label class="pricing-field">
+                    <span>Tổng lượt sử dụng tối đa (0 = không giới hạn)</span>
+                    <input type="number" id="vMaxUses" min="0" step="1" value="100">
+                  </label>
+                  <label class="pricing-field">
+                    <span>Lượt dùng tối đa / 1 Khách (SĐT) (0 = không giới hạn)</span>
+                    <input type="number" id="vPerUserLimit" min="0" step="1" value="1">
+                  </label>
+                </div>
+
+                <div id="spvProductPicker" class="spv-scope-picker" hidden>
+                  <strong style="font-size:13px;"><i class="fa-solid fa-boxes-stacked"></i> Chọn sản phẩm áp dụng</strong>
+                  <div style="display:flex; gap:8px; margin-top:6px;">
+                    <input type="text" id="spvProdSearch" placeholder="Tìm tên hoặc mã SP..." style="flex:1; height:34px; padding:0 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:12.5px;">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="searchVoucherProducts()">Tìm SP</button>
+                  </div>
+                  <div class="spv-selected-tags" id="spvSelectedProducts"></div>
+                  <div class="spv-prod-results" id="spvProdResults"></div>
+                </div>
+
+                <div id="spvCategoryPicker" class="spv-scope-picker" hidden>
+                  <strong style="font-size:13px;"><i class="fa-solid fa-layer-group"></i> Chọn ngành hàng / danh mục áp dụng</strong>
+                  <div class="spv-cat-pills" id="spvCatPills">Đang tải danh mục...</div>
+                </div>
+
+                <div class="spv-sec-title"><i class="fa-solid fa-eye"></i> 3. Hiển thị &amp; Đối tượng áp dụng</div>
+                <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
+                  <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+                    <input type="checkbox" id="vPublicHint" checked>
+                    <span><strong>Hiển thị nhiều nơi (Khuyến khích):</strong> Hiện ở Thanh Voucher đầu trang &amp; tại bước Đặt hàng để khách bấm 1 chạm.</span>
+                  </label>
+                  <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+                    <input type="checkbox" id="vNewCustomerOnly">
+                    <span><strong>Chỉ dành cho Khách hàng mới:</strong> Chỉ SĐT chưa từng có đơn thành công tại BESI mới áp được mã.</span>
+                  </label>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                  <button type="submit" class="btn-sync-now" style="background:#ee4d2d;"><i class="fa-solid fa-check"></i> Xác nhận Lưu Voucher</button>
+                  <span id="voucherAdminMsg" class="help-text"></span>
+                </div>
+              </form>
+
+              <aside class="spv-preview-panel">
+                <div class="spv-preview-head">
+                  <span><i class="fa-solid fa-mobile-screen-button"></i> Xem trước trên gian hàng</span>
+                  <span style="font-size:11px; color:#64748b;">Cập nhật trực tiếp</span>
+                </div>
+                <div class="spv-ticket">
+                  <div class="spv-ticket-left" id="spvPrevLeft">
+                    <span class="spv-ticket-brand">BESI</span>
+                    <strong class="spv-ticket-badge" id="spvPrevBadge">GIẢM 10%</strong>
+                  </div>
+                  <div class="spv-ticket-right">
+                    <div>
+                      <div class="spv-ticket-title" id="spvPrevTitle">Giảm 10% tối đa 30.000đ</div>
+                      <div class="spv-ticket-cond" id="spvPrevCond">Đơn tối thiểu 0đ · Toàn Shop</div>
+                    </div>
+                    <div class="spv-ticket-foot">
+                      <span class="spv-ticket-code" id="spvPrevCode">BESI10</span>
+                      <span class="spv-ticket-cta">Dùng ngay</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="spv-preview-meta" id="spvPrevMeta">
+                  • Áp dụng: Toàn Shop<br>
+                  • Giới hạn mỗi khách: 1 lần<br>
+                  • Hiển thị công khai tại gian hàng &amp; checkout
+                </div>
+              </aside>
+            </div>
+
+            <div class="spv-filter-tabs" id="spvFilterTabs">
+              <button type="button" class="spv-ftab active" data-vfilter="all" onclick="setVoucherFilter('all')">Tất cả</button>
+              <button type="button" class="spv-ftab" data-vfilter="active" onclick="setVoucherFilter('active')">Đang diễn ra</button>
+              <button type="button" class="spv-ftab" data-vfilter="upcoming" onclick="setVoucherFilter('upcoming')">Sắp diễn ra</button>
+              <button type="button" class="spv-ftab" data-vfilter="ended" onclick="setVoucherFilter('ended')">Đã kết thúc / Tạm ngưng</button>
+            </div>
 
             <div class="table-responsive">
               <table class="admin-table">
                 <thead>
                   <tr>
-                    <th>Mã</th>
-                    <th>Ưu đãi &amp; Điều kiện</th>
-                    <th>Đã dùng</th>
-                    <th>Hạn dùng</th>
+                    <th>Mã &amp; Tên chương trình</th>
+                    <th>Phạm vi &amp; Ưu đãi</th>
+                    <th>Lượt dùng / Khách</th>
+                    <th>Thời gian áp dụng</th>
                     <th>Hiển thị</th>
                     <th>Trạng thái</th>
                     <th>Thao tác</th>

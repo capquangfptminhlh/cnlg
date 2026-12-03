@@ -1861,7 +1861,7 @@ async function priceCartLines(items, toTier = (price) => price) {
     if (!p) continue;
     const qty = Math.max(1, Math.min(MAX_QTY_PER_ITEM, Number(it.quantity) || 1));
     if (p.source) {
-      lines.push({ id: p.id, name: p.name, variation_id: p.variation_id, quantity: qty, price: toTier(p.price, p.original_price), weight_gram: p.weight_gram || 0, source: p.source });
+      lines.push({ id: p.id, name: p.name, category: p.category || p.category_name || '', variation_id: p.variation_id, quantity: qty, price: toTier(p.price, p.original_price), weight_gram: p.weight_gram || 0, source: p.source });
       continue;
     }
     let price = p.price;
@@ -1875,9 +1875,15 @@ async function priceCartLines(items, toTier = (price) => price) {
     const v = vs.find(x => x.id === it.variation_id) || vs.find(x => x.id === p.variation_id) || (vs.length === 1 ? vs[0] : null);
     if (v) { price = v.price; weight = v.weight_gram; }
     price = toTier(price, v ? v.original_price : p.original_price);
-    lines.push({ id: p.id, name: p.name, variation_id: v?.id || it.variation_id || p.variation_id || null, quantity: qty, price, weight_gram: weight });
+    lines.push({ id: p.id, name: p.name, category: p.category || p.category_name || '', variation_id: v?.id || it.variation_id || p.variation_id || null, quantity: qty, price, weight_gram: weight });
   }
   return lines;
+}
+
+function isReturningCustomerPhone(phone) {
+  const norm = vouchers.normalizePhone(phone);
+  if (!norm) return null;
+  return orderStore.getOrders().some(o => o.status !== 'CANCELLED' && vouchers.normalizePhone(o.customer?.phone) === norm);
 }
 
 app.get('/api/vouchers/public', rateLimit('voucher-public', 60e3, 120), (req, res) => {
@@ -1886,20 +1892,25 @@ app.get('/api/vouchers/public', rateLimit('voucher-public', 60e3, 120), (req, re
 
 app.post('/api/vouchers/validate', rateLimit('voucher-check', 60e3, 40), async (req, res) => {
   try {
-    const { code, items } = req.body || {};
+    const { code, items, phone } = req.body || {};
     if (!Array.isArray(items) || items.length === 0) return res.status(400).json({ success: false, error: 'Giỏ hàng trống' });
     const lines = await priceCartLines(items.slice(0, 30), tierPriceFn(req));
     const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
-    const vr = vouchers.evaluateVoucher({ code, subtotal });
+    const returning = phone ? isReturningCustomerPhone(phone) : null;
+    const vr = vouchers.evaluateVoucher({ code, subtotal, lines, phone, isReturningCustomer: returning });
     if (!vr.ok) return res.status(400).json({ success: false, error: vr.error });
     res.json({
       success: true,
       data: {
         code: vr.code,
         title: vr.title,
+        scope: vr.scope,
         type: vr.type,
         value: vr.value,
         discount: vr.discount,
+        goods_discount: vr.goods_discount,
+        shipping_discount: vr.shipping_discount,
+        pending_shipping: !!vr.pending_shipping,
         subtotal: vr.subtotal,
         discounted_subtotal: vr.discounted_subtotal
       }
@@ -1911,28 +1922,36 @@ app.post('/api/vouchers/validate', rateLimit('voucher-check', 60e3, 40), async (
 
 app.post('/api/shipping/quote', rateLimit('quote', 10 * 60e3, 60), async (req, res) => {
   try {
-    const { province, items, ward_id, voucher_code } = req.body || {};
+    const { province, items, ward_id, voucher_code, phone } = req.body || {};
     if (!Array.isArray(items) || items.length === 0) return res.status(400).json({ success: false, error: 'Giỏ hàng trống' });
     if (!shipping.regionOf(province)) return res.status(400).json({ success: false, error: 'Vui lòng chọn Tỉnh/Thành phố nhận hàng hợp lệ.' });
     const lines = await priceCartLines(items.slice(0, 30), tierPriceFn(req));
     const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
     const q = await quoteShipping({ province, wardId: Number(ward_id) || null, subtotal, lines });
     const rawCode = String(voucher_code || '').trim();
-    const vr = rawCode ? vouchers.evaluateVoucher({ code: rawCode, subtotal }) : null;
-    const voucherDiscount = vr && vr.ok ? vr.discount : 0;
-    const total = Math.max(1000, subtotal - voucherDiscount + q.fee);
+    const returning = phone ? isReturningCustomerPhone(phone) : null;
+    const vr = rawCode
+      ? vouchers.evaluateVoucher({ code: rawCode, subtotal, shippingFee: q.fee, lines, phone, isReturningCustomer: returning })
+      : null;
+    const goodsDiscount = vr && vr.ok ? vr.goods_discount : 0;
+    const shippingDiscount = vr && vr.ok ? vr.shipping_discount : 0;
+    const voucherDiscount = goodsDiscount + shippingDiscount;
+    const total = Math.max(1000, subtotal - goodsDiscount + Math.max(0, q.fee - shippingDiscount));
     res.json({
       success: true,
       data: {
         subtotal,
         voucher_code: vr && vr.ok ? vr.code : null,
         voucher_title: vr && vr.ok ? vr.title : null,
+        voucher_type: vr && vr.ok ? vr.type : null,
         voucher_discount: voucherDiscount,
+        voucher_goods_discount: goodsDiscount,
+        voucher_shipping_discount: shippingDiscount,
         voucher_error: vr && !vr.ok ? vr.error : null,
         fee: q.fee,
         shipping_fee: q.fee,
         total,
-        free_ship: !!q.free_ship,
+        free_ship: !!q.free_ship || shippingDiscount >= q.fee,
         region: q.region,
         weight_gram: q.weight_gram || 0,
         source: q.source === 'dropbuy' ? 'live' : 'flat',
@@ -2031,23 +2050,34 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
 
     const orderItems = checked.map(({ line, r }) => {
       const p = known.get(line.id);
-      return { id: line.id, sku: r.sku, variation_id: r.variation_id, variant_name: r.variant_name || null, name: p.name, price: r.price, wholesale_price: r.wholesale_price ?? r.price, quantity: line.quantity, image: p.image, weight_gram: r.weight_gram || 0, dropbuy_url: p.dropbuy_url, source: p.source || 'dropbuy', source_url: p.source_url || null, dropbuy_cost: r.cost, cost_is_wholesale: !!r.cost_is_wholesale, fs_program_code: r.fs_program_code || p.fs_program_code || null, live_verified: r.live };
+      return { id: line.id, sku: r.sku, variation_id: r.variation_id, variant_name: r.variant_name || null, name: p.name, category: p.category || p.category_name || '', price: r.price, wholesale_price: r.wholesale_price ?? r.price, quantity: line.quantity, image: p.image, weight_gram: r.weight_gram || 0, dropbuy_url: p.dropbuy_url, source: p.source || 'dropbuy', source_url: p.source_url || null, dropbuy_cost: r.cost, cost_is_wholesale: !!r.cost_is_wholesale, fs_program_code: r.fs_program_code || p.fs_program_code || null, live_verified: r.live };
     });
     const subtotal = orderItems.reduce((s, i) => s + i.price * i.quantity, 0);
+    // Cùng cách tính với lúc khách xem (phí DropBuy thật được nhớ 30 phút) → khách trả đúng số đã thấy
+    const ship = await quoteShipping({ province, wardId: addr.ward.id, subtotal, lines: orderItems });
     const rawVoucherCode = String(req.body?.voucher_code || '').trim();
     let voucherDiscount = 0;
+    let voucherGoodsDiscount = 0;
+    let voucherShippingDiscount = 0;
     let appliedVoucherCode = null;
     let appliedVoucherTitle = null;
     if (rawVoucherCode) {
-      const vr = vouchers.evaluateVoucher({ code: rawVoucherCode, subtotal });
+      const vr = vouchers.evaluateVoucher({
+        code: rawVoucherCode,
+        subtotal,
+        shippingFee: ship.fee,
+        lines: orderItems,
+        phone,
+        isReturningCustomer: isReturningCustomerPhone(phone)
+      });
       if (!vr.ok) return res.status(400).json({ success: false, error: vr.error });
       voucherDiscount = vr.discount;
+      voucherGoodsDiscount = vr.goods_discount;
+      voucherShippingDiscount = vr.shipping_discount;
       appliedVoucherCode = vr.code;
       appliedVoucherTitle = vr.title;
     }
-    // Cùng cách tính với lúc khách xem (phí DropBuy thật được nhớ 30 phút) → khách trả đúng số đã thấy
-    const ship = await quoteShipping({ province, wardId: addr.ward.id, subtotal, lines: orderItems });
-    const total_amount = Math.max(1000, subtotal - voucherDiscount + ship.fee);
+    const total_amount = Math.max(1000, subtotal - voucherGoodsDiscount + Math.max(0, ship.fee - voucherShippingDiscount));
     for (const it of orderItems) it.shipment_no = (ship.shipments || []).find(x => x.refs.includes(shipments.refOf(it)))?.no || 1;
     if (paymentMethod === 'COD' && total_amount > payOpts.cod.maxTotal) {
       const msg = payOpts.bank.enabled
@@ -2080,6 +2110,8 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
       subtotal,
       voucher_code: appliedVoucherCode,
       voucher_discount: voucherDiscount,
+      voucher_goods_discount: voucherGoodsDiscount,
+      voucher_shipping_discount: voucherShippingDiscount,
       voucher_title: appliedVoucherTitle,
       shipping_fee: ship.fee,
       shipping_detail: ship.detail,
@@ -2092,7 +2124,7 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
       weight_gram: ship.weight_gram,
       live_verified: orderItems.every(i => i.live_verified)
     });
-    if (appliedVoucherCode) vouchers.consumeVoucher(appliedVoucherCode);
+    if (appliedVoucherCode) vouchers.consumeVoucher(appliedVoucherCode, { phone, discountGiven: voucherDiscount });
     order.subtotal = subtotal;
     order.voucher_code = appliedVoucherCode;
     order.voucher_discount = voucherDiscount;
@@ -2537,6 +2569,31 @@ app.post('/api/admin/sync', requireAdmin, (req, res) => {
 
 app.get('/api/admin/vouchers', requireAdmin, (req, res) => {
   res.json({ success: true, data: vouchers.listVouchers() });
+});
+
+app.get('/api/admin/vouchers/catalog-lookup', requireAdmin, (req, res) => {
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const ids = String(req.query.ids || '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0);
+  const all = storeCatalog.getProducts();
+  let matched;
+  if (ids.length) {
+    const idSet = new Set(ids);
+    matched = all.filter(p => idSet.has(Number(p.id)));
+  } else {
+    matched = q
+      ? all.filter(p => String(p.name || '').toLowerCase().includes(q) || String(p.id).includes(q)).slice(0, 24)
+      : all.filter(p => p.in_stock !== false).slice(0, 20);
+  }
+  res.json({
+    success: true,
+    data: matched.map(p => ({
+      id: p.id,
+      name: p.name,
+      category: p.category || p.category_name || '',
+      price: p.price,
+      image: catalogImage.maskMediaUrl(p.image)
+    }))
+  });
 });
 
 app.post('/api/admin/vouchers', requireAdmin, (req, res) => {

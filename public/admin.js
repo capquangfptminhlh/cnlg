@@ -2022,6 +2022,360 @@ loadTechmallStatus();
 loadTechmallPricing();
 
 
+const spvState = {
+  mode: 'shop',
+  scope: 'shop',
+  selectedProductIds: [],
+  selectedProductsCache: {},
+  selectedCategories: [],
+  allCategories: [],
+  allVouchers: [],
+  filter: 'all'
+};
+
+function selectVoucherMode(mode) {
+  spvState.mode = mode;
+  document.querySelectorAll('#spvTypeCards .spv-type-card').forEach(c => c.classList.toggle('active', c.dataset.vmode === mode));
+  const typeSel = document.getElementById('vType');
+  if (mode === 'shipping') {
+    spvState.scope = 'shop';
+    if (typeSel) typeSel.value = 'shipping';
+  } else {
+    spvState.scope = mode;
+    if (typeSel && typeSel.value === 'shipping') typeSel.value = 'percent';
+  }
+  const prodBox = document.getElementById('spvProductPicker');
+  const catBox = document.getElementById('spvCategoryPicker');
+  if (prodBox) prodBox.hidden = spvState.scope !== 'product';
+  if (catBox) catBox.hidden = spvState.scope !== 'category';
+  if (spvState.scope === 'product') searchVoucherProducts();
+  if (spvState.scope === 'category') loadVoucherCategories();
+  syncVoucherFormFields();
+  updateVoucherLivePreview();
+}
+
+function syncVoucherFormFields() {
+  const type = document.getElementById('vType')?.value || 'percent';
+  const valLbl = document.getElementById('vValueLabel');
+  const maxWrap = document.getElementById('vMaxDiscountWrap');
+  if (valLbl) {
+    valLbl.innerText = type === 'percent' ? 'Mức giảm (%)' : type === 'shipping' ? 'Hỗ trợ phí ship tối đa (đ)' : 'Số tiền giảm cố định (đ)';
+  }
+  if (maxWrap) maxWrap.style.display = type === 'percent' ? '' : 'none';
+}
+
+function generateRandomVoucherCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  for (let i = 0; i < 6; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
+  const inp = document.getElementById('vCode');
+  if (inp) {
+    inp.value = 'BESI' + suffix;
+    updateVoucherLivePreview();
+  }
+}
+
+function toLocalDatetimeValue(date) {
+  const pad = n => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function setVoucherDurationDays(days) {
+  const now = new Date();
+  const end = new Date(now.getTime() + days * 86400000);
+  const s = document.getElementById('vStartsAt');
+  const e = document.getElementById('vExpiresAt');
+  if (s && !s.value) s.value = toLocalDatetimeValue(now);
+  if (e) e.value = toLocalDatetimeValue(end);
+  updateVoucherLivePreview();
+}
+
+function clearVoucherDates() {
+  const s = document.getElementById('vStartsAt');
+  const e = document.getElementById('vExpiresAt');
+  if (s) s.value = '';
+  if (e) e.value = '';
+  updateVoucherLivePreview();
+}
+
+function applyVoucherPreset(kind) {
+  if (kind === 'pct10') {
+    selectVoucherMode('shop');
+    document.getElementById('vType').value = 'percent';
+    document.getElementById('vValue').value = 10;
+    document.getElementById('vMaxDiscount').value = 30000;
+    document.getElementById('vMinOrder').value = 199000;
+    document.getElementById('vTitle').value = 'Giảm 10% tối đa 30K đơn từ 199K';
+    document.getElementById('vNewCustomerOnly').checked = false;
+    if (!document.getElementById('vCode').value) document.getElementById('vCode').value = 'BESI10';
+  } else if (kind === 'fix20k') {
+    selectVoucherMode('shop');
+    document.getElementById('vType').value = 'fixed';
+    document.getElementById('vValue').value = 20000;
+    document.getElementById('vMaxDiscount').value = 0;
+    document.getElementById('vMinOrder').value = 149000;
+    document.getElementById('vTitle').value = 'Giảm ngay 20K cho đơn từ 149K';
+    document.getElementById('vNewCustomerOnly').checked = false;
+    if (!document.getElementById('vCode').value) document.getElementById('vCode').value = 'GIAM20K';
+  } else if (kind === 'ship15k') {
+    selectVoucherMode('shipping');
+    document.getElementById('vType').value = 'shipping';
+    document.getElementById('vValue').value = 15000;
+    document.getElementById('vMaxDiscount').value = 0;
+    document.getElementById('vMinOrder').value = 99000;
+    document.getElementById('vTitle').value = 'Hỗ trợ ship tối đa 15K đơn từ 99K';
+    document.getElementById('vNewCustomerOnly').checked = false;
+    if (!document.getElementById('vCode').value) document.getElementById('vCode').value = 'FREESHIP15K';
+  } else if (kind === 'new15k') {
+    selectVoucherMode('shop');
+    document.getElementById('vType').value = 'fixed';
+    document.getElementById('vValue').value = 15000;
+    document.getElementById('vMaxDiscount').value = 0;
+    document.getElementById('vMinOrder').value = 99000;
+    document.getElementById('vTitle').value = 'Ưu đãi bạn mới giảm 15K đơn từ 99K';
+    document.getElementById('vNewCustomerOnly').checked = true;
+    document.getElementById('vPerUserLimit').value = 1;
+    if (!document.getElementById('vCode').value) document.getElementById('vCode').value = 'BANMOI15K';
+  }
+  syncVoucherFormFields();
+  updateVoucherLivePreview();
+}
+
+function updateVoucherLivePreview() {
+  const code = (document.getElementById('vCode')?.value || 'BESI10').trim().toUpperCase() || 'BESI10';
+  const type = document.getElementById('vType')?.value || 'percent';
+  const val = Math.round(Number(document.getElementById('vValue')?.value) || 0);
+  const maxD = Math.round(Number(document.getElementById('vMaxDiscount')?.value) || 0);
+  const minO = Math.round(Number(document.getElementById('vMinOrder')?.value) || 0);
+  const perUser = Math.round(Number(document.getElementById('vPerUserLimit')?.value) || 0);
+  const isNewOnly = !!document.getElementById('vNewCustomerOnly')?.checked;
+  const isPub = !!document.getElementById('vPublicHint')?.checked;
+  const exp = document.getElementById('vExpiresAt')?.value || '';
+
+  const leftEl = document.getElementById('spvPrevLeft');
+  const badgeEl = document.getElementById('spvPrevBadge');
+  const titleEl = document.getElementById('spvPrevTitle');
+  const condEl = document.getElementById('spvPrevCond');
+  const codeEl = document.getElementById('spvPrevCode');
+  const metaEl = document.getElementById('spvPrevMeta');
+  if (!badgeEl) return;
+
+  if (leftEl) leftEl.classList.toggle('is-ship', type === 'shipping');
+  badgeEl.innerText = type === 'percent'
+    ? `GIẢM ${val || 10}%`
+    : type === 'shipping'
+      ? `FREESHIP ${val ? formatPrice(val) : '15K'}`
+      : `GIẢM ${val ? formatPrice(val) : '20K'}`;
+
+  const customTitle = (document.getElementById('vTitle')?.value || '').trim();
+  const autoTitle = type === 'percent'
+    ? `Giảm ${val || 10}%${maxD > 0 ? ` tối đa ${formatPrice(maxD)}` : ''}`
+    : type === 'shipping'
+      ? `Hỗ trợ phí ship tối đa ${formatPrice(val || 15000)}`
+      : `Giảm ngay ${formatPrice(val || 20000)}`;
+  if (titleEl) titleEl.innerText = customTitle || autoTitle;
+
+  const scopeLbl = spvState.scope === 'product'
+    ? `${spvState.selectedProductIds.length} sản phẩm chọn`
+    : spvState.scope === 'category'
+      ? `${spvState.selectedCategories.length} ngành hàng`
+      : 'Toàn Shop';
+  if (condEl) condEl.innerText = `Đơn tối thiểu ${minO > 0 ? formatPrice(minO) : '0đ'} · ${scopeLbl}`;
+  if (codeEl) codeEl.innerText = code;
+
+  if (metaEl) {
+    const lines = [
+      `• Phạm vi: ${scopeLbl}${isNewOnly ? ' (Chỉ khách mới)' : ''}`,
+      `• Giới hạn mỗi khách: ${perUser > 0 ? `${perUser} lần/SĐT` : 'Không giới hạn'}`,
+      `• Hạn dùng: ${exp ? new Date(exp).toLocaleString('vi-VN') : 'Không giới hạn'}`,
+      `• Hiển thị: ${isPub ? 'Công khai tại gian hàng & ô đặt hàng' : 'Mã riêng (chỉ người có mã mới nhập được)'}`
+    ];
+    metaEl.innerHTML = lines.map(esc).join('<br>');
+  }
+}
+
+async function loadVoucherCategories() {
+  const wrap = document.getElementById('spvCatPills');
+  if (!wrap) return;
+  if (!spvState.allCategories.length) {
+    try {
+      const res = await fetch('/api/categories');
+      const json = await res.json();
+      spvState.allCategories = (json.success && Array.isArray(json.data) ? json.data : []).map(c => c.name || c).filter(Boolean);
+    } catch (e) {
+      wrap.innerText = 'Không tải được danh mục.';
+      return;
+    }
+  }
+  const sel = new Set(spvState.selectedCategories);
+  wrap.innerHTML = spvState.allCategories.map(cat =>
+    `<button type="button" class="spv-cat-chip ${sel.has(cat) ? 'selected' : ''}" onclick="toggleVoucherCat('${esc(cat).replace(/'/g, '&#39;')}')">${sel.has(cat) ? '<i class="fa-solid fa-check"></i> ' : ''}${esc(cat)}</button>`
+  ).join('');
+}
+
+function toggleVoucherCat(cat) {
+  if (spvState.selectedCategories.includes(cat)) {
+    spvState.selectedCategories = spvState.selectedCategories.filter(c => c !== cat);
+  } else {
+    spvState.selectedCategories.push(cat);
+  }
+  loadVoucherCategories();
+  updateVoucherLivePreview();
+}
+
+async function searchVoucherProducts() {
+  const resEl = document.getElementById('spvProdResults');
+  if (!resEl) return;
+  const q = (document.getElementById('spvProdSearch')?.value || '').trim();
+  try {
+    const res = await adminFetch(`/api/admin/vouchers/catalog-lookup?q=${encodeURIComponent(q)}`);
+    const json = await res.json();
+    const list = json.success && Array.isArray(json.data) ? json.data : [];
+    const sel = new Set(spvState.selectedProductIds);
+    for (const p of list) spvState.selectedProductsCache[p.id] = p;
+    resEl.innerHTML = list.length
+      ? list.map(p => `
+        <button type="button" class="spv-prod-opt ${sel.has(p.id) ? 'selected' : ''}" onclick="toggleVoucherProd(${Number(p.id)})">
+          <img src="${esc(p.image)}" alt="">
+          <span><strong>${sel.has(p.id) ? '✓ ' : ''}#${p.id}</strong> ${esc(p.name)}</span>
+        </button>`).join('')
+      : '<div style="font-size:12px; color:#64748b;">Không thấy sản phẩm phù hợp.</div>';
+    renderSelectedVoucherProducts();
+  } catch (e) {
+    resEl.innerHTML = `<div style="color:#dc2626; font-size:12px;">${esc(e.message)}</div>`;
+  }
+}
+
+function renderSelectedVoucherProducts() {
+  const wrap = document.getElementById('spvSelectedProducts');
+  if (!wrap) return;
+  wrap.innerHTML = spvState.selectedProductIds.map(id => {
+    const p = spvState.selectedProductsCache[id];
+    const lbl = p ? `#${id} ${p.name.slice(0, 26)}` : `#${id}`;
+    return `<span class="spv-sel-tag">${esc(lbl)} <button type="button" onclick="toggleVoucherProd(${id})">&times;</button></span>`;
+  }).join('');
+}
+
+function toggleVoucherProd(id) {
+  id = Number(id);
+  if (spvState.selectedProductIds.includes(id)) {
+    spvState.selectedProductIds = spvState.selectedProductIds.filter(x => x !== id);
+  } else {
+    spvState.selectedProductIds.push(id);
+  }
+  searchVoucherProducts();
+  updateVoucherLivePreview();
+}
+
+function resetVoucherForm() {
+  document.getElementById('voucherAdminForm')?.reset();
+  spvState.selectedProductIds = [];
+  spvState.selectedCategories = [];
+  document.getElementById('vPublicHint').checked = true;
+  document.getElementById('vMaxUses').value = 100;
+  document.getElementById('vPerUserLimit').value = 1;
+  selectVoucherMode('shop');
+  const msg = document.getElementById('voucherAdminMsg');
+  if (msg) msg.innerText = '';
+}
+
+function setVoucherFilter(f) {
+  spvState.filter = f;
+  document.querySelectorAll('#spvFilterTabs .spv-ftab').forEach(b => b.classList.toggle('active', b.dataset.vfilter === f));
+  renderVouchersTable();
+}
+
+function renderVouchersTable() {
+  const tbody = document.getElementById('vouchersTableBody');
+  if (!tbody) return;
+  const filtered = spvState.allVouchers.filter(v => {
+    if (spvState.filter === 'all') return true;
+    if (spvState.filter === 'ended') return ['expired', 'exhausted', 'disabled'].includes(v.status);
+    return v.status === spvState.filter;
+  });
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:#94a3b8;">Không có mã giảm giá nào trong mục này.</td></tr>';
+    return;
+  }
+  const statusBadge = {
+    active: '<span class="status-pill completed">Đang diễn ra</span>',
+    upcoming: '<span class="status-pill pending">Sắp diễn ra</span>',
+    expired: '<span class="status-pill cancelled">Hết hạn</span>',
+    exhausted: '<span class="status-pill cancelled">Hết lượt</span>',
+    disabled: '<span class="status-pill cancelled">Tạm ngưng</span>'
+  };
+  const scopeMap = { shop: 'Toàn Shop', product: 'Theo SP', category: 'Ngành hàng' };
+  tbody.innerHTML = filtered.map(v => {
+    const valText = v.type === 'percent'
+      ? `Giảm ${v.value}%${v.max_discount ? ` (tối đa ${formatPrice(v.max_discount)})` : ''}`
+      : v.type === 'shipping'
+        ? `Freeship tối đa ${formatPrice(v.value)}`
+        : `Giảm ${formatPrice(v.value)}`;
+    const minText = v.min_order > 0 ? `Đơn từ ${formatPrice(v.min_order)}` : 'Mọi đơn';
+    const maxUses = Number(v.max_uses) || 0;
+    const used = Number(v.used_count) || 0;
+    const pctBar = maxUses > 0 ? Math.min(100, Math.round((used / maxUses) * 100)) : 0;
+    const timeTxt = [
+      v.starts_at ? `Từ: ${new Date(v.starts_at).toLocaleString('vi-VN')}` : '',
+      v.expires_at ? `Đến: ${new Date(v.expires_at).toLocaleString('vi-VN')}` : 'Không hết hạn'
+    ].filter(Boolean).join('<br>');
+    return `
+      <tr>
+        <td>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <strong style="letter-spacing:.04em; color:#ee4d2d;">${esc(v.code)}</strong>
+            <button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px; font-size:11px;" onclick="copyVoucherCodeAdmin('${esc(v.code)}')" title="Sao chép mã"><i class="fa-regular fa-copy"></i></button>
+          </div>
+          <div style="font-size:12px; color:#475569; margin-top:2px;">${esc(v.title || '')}</div>
+        </td>
+        <td>
+          <div><span class="status-pill confirmed" style="font-size:11px;">${esc(scopeMap[v.scope] || 'Toàn Shop')}</span> <strong>${esc(valText)}</strong></div>
+          <div style="font-size:12px; color:#64748b; margin-top:2px;">${esc(minText)}${v.new_customer_only ? ' · Chỉ khách mới' : ''}</div>
+        </td>
+        <td>
+          <div><strong>${used}</strong> / ${maxUses > 0 ? maxUses : '∞'}${v.per_user_limit > 0 ? ` <small style="color:#64748b;">(${v.per_user_limit}/SĐT)</small>` : ''}</div>
+          ${maxUses > 0 ? `<div class="spv-progress"><span style="width:${pctBar}%"></span></div>` : ''}
+          ${Number(v.total_discount_given) > 0 ? `<div style="font-size:11px; color:#059669; margin-top:2px;">Đã giảm: ${formatPrice(v.total_discount_given)}</div>` : ''}
+        </td>
+        <td style="font-size:12px;">${timeTxt}</td>
+        <td>${v.public_hint ? '<span class="status-pill confirmed">Hiển thị nhiều nơi</span>' : '<span class="status-pill pending">Mã riêng</span>'}</td>
+        <td>${statusBadge[v.status] || statusBadge.disabled}</td>
+        <td style="white-space:nowrap;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="editVoucherAdmin('${esc(v.code)}')">Sửa</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="toggleVoucherAdmin('${esc(v.code)}', ${!v.active})">${v.active ? 'Tạm ngưng' : 'Bật'}</button>
+          <button type="button" class="btn btn-outline btn-sm" style="color:#dc2626; border-color:#fecaca;" onclick="deleteVoucherAdmin('${esc(v.code)}')">Xoá</button>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+async function copyVoucherCodeAdmin(code) {
+  try { await navigator.clipboard.writeText(code); uiAlert(`Đã sao chép mã: ${code}`); } catch (e) {}
+}
+
+function editVoucherAdmin(code) {
+  const v = spvState.allVouchers.find(x => x.code === code);
+  if (!v) return;
+  spvState.selectedProductIds = Array.isArray(v.product_ids) ? [...v.product_ids] : [];
+  spvState.selectedCategories = Array.isArray(v.categories) ? [...v.categories] : [];
+  selectVoucherMode(v.type === 'shipping' ? 'shipping' : (v.scope || 'shop'));
+  document.getElementById('vCode').value = v.code;
+  document.getElementById('vTitle').value = v.title || '';
+  document.getElementById('vType').value = v.type || 'fixed';
+  document.getElementById('vValue').value = v.value || 0;
+  document.getElementById('vMaxDiscount').value = v.max_discount || 0;
+  document.getElementById('vMinOrder').value = v.min_order || 0;
+  document.getElementById('vMaxUses').value = v.max_uses || 0;
+  document.getElementById('vPerUserLimit').value = v.per_user_limit || 0;
+  document.getElementById('vStartsAt').value = v.starts_at ? String(v.starts_at).slice(0, 16) : '';
+  document.getElementById('vExpiresAt').value = v.expires_at ? (String(v.expires_at).length === 10 ? `${v.expires_at}T23:59` : String(v.expires_at).slice(0, 16)) : '';
+  document.getElementById('vPublicHint').checked = !!v.public_hint;
+  document.getElementById('vNewCustomerOnly').checked = !!v.new_customer_only;
+  syncVoucherFormFields();
+  updateVoucherLivePreview();
+  document.getElementById('voucherAdminForm')?.scrollIntoView({ behavior: 'smooth' });
+}
+
 async function loadVouchers() {
   const tbody = document.getElementById('vouchersTableBody');
   if (!tbody) return;
@@ -2029,30 +2383,20 @@ async function loadVouchers() {
     const res = await adminFetch('/api/admin/vouchers');
     const json = await res.json();
     const list = json.success && Array.isArray(json.data) ? json.data : [];
-    if (!list.length) {
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:#94a3b8;">Chưa có mã giảm giá nào. Điền form phía trên để tạo mã đầu tiên.</td></tr>';
-      return;
-    }
-    tbody.innerHTML = list.map(v => {
-      const valText = v.type === 'percent'
-        ? `Giảm ${v.value}%${v.max_discount ? ` (tối đa ${formatPrice(v.max_discount)})` : ''}`
-        : `Giảm ${formatPrice(v.value)}`;
-      const minText = v.min_order > 0 ? `Đơn từ ${formatPrice(v.min_order)}` : 'Mọi đơn';
-      const usedText = v.max_uses > 0 ? `${v.used_count || 0} / ${v.max_uses}` : `${v.used_count || 0} / ∞`;
-      return `
-        <tr>
-          <td><strong style="letter-spacing:.04em;">${esc(v.code)}</strong></td>
-          <td><div><strong>${esc(valText)}</strong></div><div style="font-size:12px; color:#64748b;">${esc(minText)}${v.title ? ` · ${esc(v.title)}` : ''}</div></td>
-          <td>${esc(usedText)}</td>
-          <td>${v.expires_at ? esc(v.expires_at) : 'Không hạn'}</td>
-          <td>${v.public_hint ? '<span class="status-pill confirmed">Công khai</span>' : '<span class="status-pill pending">Mã riêng</span>'}</td>
-          <td>${v.active ? '<span class="status-pill completed">Đang bật</span>' : '<span class="status-pill cancelled">Tạm ngưng</span>'}</td>
-          <td style="white-space:nowrap;">
-            <button type="button" class="btn btn-outline btn-sm" onclick="toggleVoucherAdmin('${esc(v.code)}', ${!v.active})">${v.active ? 'Tạm ngưng' : 'Bật lại'}</button>
-            <button type="button" class="btn btn-outline btn-sm" style="color:#dc2626; border-color:#fecaca;" onclick="deleteVoucherAdmin('${esc(v.code)}')">Xoá</button>
-          </td>
-        </tr>`;
-    }).join('');
+    spvState.allVouchers = list;
+    const activeCnt = list.filter(v => v.status === 'active').length;
+    const upCnt = list.filter(v => v.status === 'upcoming').length;
+    const usedSum = list.reduce((s, v) => s + (Number(v.used_count) || 0), 0);
+    const discSum = list.reduce((s, v) => s + (Number(v.total_discount_given) || 0), 0);
+    const sA = document.getElementById('spvStatActive');
+    const sU = document.getElementById('spvStatUpcoming');
+    const sUs = document.getElementById('spvStatUsed');
+    const sD = document.getElementById('spvStatDiscounted');
+    if (sA) sA.innerText = activeCnt;
+    if (sU) sU.innerText = upCnt;
+    if (sUs) sUs.innerText = usedSum;
+    if (sD) sD.innerText = formatPrice(discSum);
+    renderVouchersTable();
   } catch (e) {
     tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#dc2626;">${esc(e.message)}</td></tr>`;
   }
@@ -2061,16 +2405,23 @@ async function loadVouchers() {
 async function saveVoucherAdmin(e) {
   e.preventDefault();
   const msg = document.getElementById('voucherAdminMsg');
+  const type = document.getElementById('vType').value;
   const payload = {
     code: document.getElementById('vCode').value.trim().toUpperCase(),
     title: document.getElementById('vTitle').value.trim(),
-    type: document.getElementById('vType').value,
+    scope: type === 'shipping' ? 'shop' : spvState.scope,
+    type,
     value: Number(document.getElementById('vValue').value) || 0,
     max_discount: Number(document.getElementById('vMaxDiscount').value) || 0,
     min_order: Number(document.getElementById('vMinOrder').value) || 0,
     max_uses: Number(document.getElementById('vMaxUses').value) || 0,
+    per_user_limit: Number(document.getElementById('vPerUserLimit').value) || 0,
+    product_ids: spvState.scope === 'product' ? spvState.selectedProductIds : [],
+    categories: spvState.scope === 'category' ? spvState.selectedCategories : [],
+    starts_at: document.getElementById('vStartsAt').value || null,
     expires_at: document.getElementById('vExpiresAt').value || null,
     public_hint: document.getElementById('vPublicHint').checked,
+    new_customer_only: document.getElementById('vNewCustomerOnly').checked,
     active: true
   };
   try {
@@ -2085,13 +2436,25 @@ async function saveVoucherAdmin(e) {
       return;
     }
     if (msg) { msg.style.color = '#059669'; msg.innerText = json.message || 'Đã lưu!'; }
-    document.getElementById('voucherAdminForm').reset();
-    document.getElementById('vPublicHint').checked = true;
+    resetVoucherForm();
     loadVouchers();
   } catch (err) {
     if (msg) { msg.style.color = '#dc2626'; msg.innerText = err.message; }
   }
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+  ['vCode', 'vTitle', 'vType', 'vValue', 'vMaxDiscount', 'vMinOrder', 'vMaxUses', 'vPerUserLimit', 'vStartsAt', 'vExpiresAt', 'vPublicHint', 'vNewCustomerOnly'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', () => { syncVoucherFormFields(); updateVoucherLivePreview(); });
+    if (el) el.addEventListener('change', () => { syncVoucherFormFields(); updateVoucherLivePreview(); });
+  });
+  document.getElementById('spvProdSearch')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); searchVoucherProducts(); }
+  });
+  syncVoucherFormFields();
+  updateVoucherLivePreview();
+});
 
 async function toggleVoucherAdmin(code, active) {
   await adminFetch(`/api/admin/vouchers/${encodeURIComponent(code)}/toggle`, {

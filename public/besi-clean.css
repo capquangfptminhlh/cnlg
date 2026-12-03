@@ -318,3 +318,19 @@ body.show-adv-filters #advFilters > .besi-universal-finder { margin-top: 4px; }
 .vp-chip:hover { border-color: #f4512c; background: #ffedd5; }
 .summary-voucher { color: #c2410c; font-weight: 700; }
 .summary-voucher strong { color: #e5481f; }
+
+.store-voucher-shelf { margin-top: 8px; margin-bottom: 12px; padding: 12px 15px; border-radius: 14px; background: linear-gradient(90deg, #fff5f2, #ffffff); border: 1px solid #fed7aa; }
+.svs-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.svs-title { font-size: 13px; color: #0f172a; display: inline-flex; align-items: center; gap: 7px; }
+.svs-title i { color: #ee4d2d; }
+.svs-track { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.svs-ticket { display: flex; align-items: stretch; border-radius: 10px; overflow: hidden; border: 1px solid #fdba74; background: #fff; box-shadow: 0 2px 8px rgba(238, 77, 45, .07); }
+.svs-left { width: 88px; flex: none; background: linear-gradient(135deg, #ee4d2d, #ff7337); color: #fff; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px 6px; font-size: 12.5px; line-height: 1.25; border-right: 2px dashed rgba(255, 255, 255, .6); }
+.svs-left.is-ship { background: linear-gradient(135deg, #059669, #10b981); }
+.svs-body { flex: 1; min-width: 0; padding: 8px 10px; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
+.svs-desc { font-size: 12.5px; font-weight: 700; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svs-cond { font-size: 11px; color: #64748b; }
+.svs-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; }
+.svs-code { font-size: 11px; font-weight: 800; color: #ee4d2d; background: #fff1ed; padding: 2px 6px; border-radius: 5px; letter-spacing: .04em; }
+.svs-save-btn { border: none; border-radius: 6px; background: #ee4d2d; color: #fff; font-size: 11.5px; font-weight: 700; padding: 4px 10px; cursor: pointer; }
+.svs-save-btn.is-saved { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
