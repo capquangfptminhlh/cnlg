@@ -1674,6 +1674,7 @@ const submitOrderBtn = document.getElementById('submitOrderBtn');
 let payOptions = { cod: { enabled: true, maxTotal: 5000000 }, bank: { enabled: false } };
 let payOptionsLoaded = false;
 let checkoutEstimatedTotal = 0;
+let checkoutEstimatedShipping = 0;
 let checkoutShippingStatus = 'missing';
 
 // Gõ để tìm phường/xã: lọc danh sách, khớp đúng 1 thì chọn luôn
@@ -1745,10 +1746,13 @@ function codDepositPct() {
   const raw = payOptions?.cod?.depositPercent;
   return raw == null ? 5 : Math.max(0, Math.min(100, Number(raw) || 0));
 }
-function calcCodDeposit(total) {
+function calcCodDeposit(total, shippingFee = 0) {
   const pct = codDepositPct();
-  if (!(Number(total) > 0) || !(pct > 0)) return 0;
-  return Math.round(Number(total) * pct / 100);
+  const amt = Number(total) || 0;
+  if (!(amt > 0) || !(pct > 0)) return 0;
+  const ship = Math.max(0, Math.round(Number(shippingFee) || 0));
+  const goods = Math.max(0, amt - ship);
+  return Math.min(Math.round(amt), Math.round(goods * pct / 100) + ship);
 }
 function updatePayButton() {
   const cod = selectedPayMethod() === 'COD';
@@ -1760,7 +1764,9 @@ function updatePayButton() {
       : checkoutShippingStatus === 'error' ? 'Chưa tính được phí ship' : 'Chưa thể đặt hàng';
   const total = checkoutEstimatedTotal > 0 ? ` · ${formatPrice(checkoutEstimatedTotal)}` : '';
   const pct = cod ? codDepositPct() : 0;
-  const deposit = cod && checkoutEstimatedTotal > 0 ? calcCodDeposit(checkoutEstimatedTotal) : 0;
+  const shipNow = cod && checkoutShippingStatus === 'ready' ? Math.max(0, Math.round(Number(checkoutEstimatedShipping) || 0)) : 0;
+  const deposit = cod && checkoutEstimatedTotal > 0 ? calcCodDeposit(checkoutEstimatedTotal, shipNow) : 0;
+  const goodsDep = Math.max(0, deposit - shipNow);
   const remaining = Math.max(0, Number(checkoutEstimatedTotal || 0) - deposit);
 
   const codBox = document.getElementById('codDepositBox');
@@ -1770,10 +1776,18 @@ function updatePayButton() {
       const pctStr = `${pct}%`;
       const lbl = document.getElementById('codDepositPctLabel');
       const spn = document.getElementById('codDepositPctSpan');
+      const goodsEl = document.getElementById('summaryCodGoodsDeposit');
+      const shipRow = document.getElementById('summaryCodShipRow');
+      const shipEl = document.getElementById('summaryCodShip');
       const depEl = document.getElementById('summaryCodDeposit');
       const remEl = document.getElementById('summaryCodRemaining');
       if (lbl) lbl.innerText = pctStr;
       if (spn) spn.innerText = pctStr;
+      if (goodsEl) goodsEl.innerText = formatPrice(goodsDep);
+      if (shipRow && shipEl) {
+        shipRow.hidden = !(shipNow > 0);
+        shipEl.innerText = formatPrice(shipNow);
+      }
       if (depEl) depEl.innerText = formatPrice(deposit);
       if (remEl) remEl.innerText = formatPrice(remaining);
     }
@@ -1783,12 +1797,12 @@ function updatePayButton() {
     ? `<i class="fa-solid ${checkoutShippingStatus === 'pending' ? 'fa-spinner fa-spin' : 'fa-location-dot'}"></i> ${why}`
     : cod
       ? (deposit > 0
-        ? `<i class="fa-solid fa-qrcode"></i> Đặt hàng & cọc ${pct}% (${formatPrice(deposit)})`
+        ? `<i class="fa-solid fa-qrcode"></i> Đặt hàng & cọc ${pct}%${shipNow > 0 ? ' + ship' : ''} (${formatPrice(deposit)})`
         : `<i class="fa-solid fa-check"></i> Đặt hàng${total}`)
       : `<i class="fa-solid fa-qrcode"></i> Đặt hàng & nhận mã QR${total}`;
   const note = document.getElementById('payMethodNote');
   note.innerText = readiness.allowed && cod && deposit > 0
-    ? `Chuyển khoản cọc trước ${pct}% (${formatPrice(deposit)}) để xác nhận đơn COD; kiểm tra hàng rồi thanh toán ${formatPrice(remaining)} khi nhận.`
+    ? `Chuyển khoản trước ${formatPrice(deposit)} (${pct}% tiền hàng${shipNow > 0 ? ` + ${formatPrice(shipNow)} phí vận chuyển` : ''}) để xác nhận đơn COD; kiểm tra hàng rồi thanh toán ${formatPrice(remaining)} khi nhận.`
     : readiness.note;
   note.style.color = readiness.allowed ? '#66768d' : '#c2410c';
 }
@@ -2000,6 +2014,7 @@ async function updateCheckoutSummary() {
   const subtotal = state.cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
   const discNow = appliedVoucher.code ? Math.min(Number(appliedVoucher.discount) || 0, Math.max(0, subtotal - 1000)) : 0;
   checkoutEstimatedTotal = Math.max(0, subtotal - discNow);
+  checkoutEstimatedShipping = 0;
   checkoutShippingStatus = state.cart.length && provinceSelect.value && wardSelect.value && !wardSelect.disabled
     ? 'pending' : 'missing';
   document.getElementById('retryShippingQuote').hidden = true;
@@ -2076,6 +2091,7 @@ async function updateCheckoutSummary() {
     summaryShipping.innerText = q.fee === 0 ? 'Miễn phí' : formatPrice(q.fee);
     summaryShippingNote.innerText = q.source === 'live' ? `Phí vận chuyển tiêu chuẩn: ${q.detail}` : q.detail;
     checkoutEstimatedTotal = Number(q.total);
+    checkoutEstimatedShipping = Math.max(0, (Number(q.fee) || 0) - (Number(q.voucher_shipping_discount) || 0));
     checkoutShippingStatus = 'ready';
     updatePayButton();
     summaryTotal.innerText = formatPrice(checkoutEstimatedTotal);
@@ -2086,6 +2102,7 @@ async function updateCheckoutSummary() {
     summaryShippingNote.innerText = e.message;
     showEta(null);
     checkoutEstimatedTotal = Math.max(0, subtotal - discNow);
+    checkoutEstimatedShipping = 0;
     checkoutShippingStatus = 'error';
     document.getElementById('retryShippingQuote').hidden = false;
     updatePayButton(); // Fail closed: unknown shipping must not permit a COD order.
@@ -2304,11 +2321,12 @@ function showQr(data) {
       const depAmt = Number(meta.deposit_amount || qr.amount) || 0;
       const remAmt = meta.cod_amount != null ? Number(meta.cod_amount) : Math.max(0, totalAmt - depAmt);
       const pct = Number(meta.deposit_percent) || 5;
+      const shipAmt = Math.max(0, (Number(meta.shipping_fee) || 0) - (Number(meta.voucher_shipping_discount) || 0));
       codBreakdown.hidden = false;
       codBreakdown.innerHTML = `
         <div class="qr-cod-row"><span>Tổng đơn hàng:</span><strong>${formatPrice(totalAmt)}</strong></div>
-        <div class="qr-cod-row is-deposit"><span>Cọc trước (${pct}%) để xác nhận đơn:</span><strong>${formatPrice(depAmt)}</strong></div>
-        <div class="qr-cod-row"><span>Thanh toán khi nhận hàng:</span><strong>${formatPrice(remAmt)}</strong></div>
+        <div class="qr-cod-row is-deposit"><span>Thanh toán trước (${pct}% tiền hàng${shipAmt > 0 ? ' + phí ship' : ''}):</span><strong>${formatPrice(depAmt)}</strong></div>
+        <div class="qr-cod-row"><span>Thanh toán khi nhận hàng (95% tiền hàng):</span><strong>${formatPrice(remAmt)}</strong></div>
       `;
     } else {
       codBreakdown.hidden = true;
@@ -2317,11 +2335,11 @@ function showQr(data) {
   }
   if (alertText) {
     alertText.innerHTML = isCodDeposit
-      ? 'Vui lòng chuyển khoản cọc trước 5% theo <strong>chính xác số tiền và nội dung chuyển khoản</strong> để xác nhận đơn COD. Phần còn lại thanh toán khi nhận hàng — <strong>cam kết hoàn cọc 100% trong ngày</strong> qua Zalo 0769888839 nếu hết hàng hoặc không đúng mô tả.'
+      ? 'Vui lòng chuyển khoản trước (5% tiền hàng + phí vận chuyển) theo <strong>chính xác số tiền và nội dung chuyển khoản</strong> để xác nhận đơn COD. Phần còn lại thanh toán khi nhận hàng — <strong>cam kết hoàn cọc 100% trong ngày</strong> qua Zalo 0769888839 nếu hết hàng hoặc không đúng mô tả.'
       : 'Vui lòng chuyển <strong>chính xác số tiền và nội dung chuyển khoản</strong>. Đơn hàng được xuất kho ngay khi cửa hàng xác nhận đã nhận tiền.';
   }
   if (isCodDeposit && reportPaidBtn && !reportPaidBtn.disabled) {
-    reportPaidBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Tôi Đã Chuyển Cọc 5%';
+    reportPaidBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Tôi Đã Chuyển Khoản Cọc &amp; Ship';
   }
 
   document.getElementById('qrImage').src = qr.qr_image_url;
@@ -3026,11 +3044,11 @@ async function trackOrder(id, phone) {
         <div class="flex-between"><span>Tạm tính</span><span>${formatPrice(o.subtotal)}</span></div>
         ${Number(o.voucher_discount) > 0 ? `<div class="flex-between" style="color:#059669;"><span>Voucher (${esc(o.voucher_code || '')})</span><span>-${formatPrice(o.voucher_discount)}</span></div>` : ''}
         <div class="flex-between"><span>Phí vận chuyển</span><span>${o.shipping_fee ? formatPrice(o.shipping_fee) : 'Miễn phí'}</span></div>
-        <div class="flex-between" style="font-size:16px;"><strong>Tổng</strong><strong class="price-highlight">${formatPrice(o.total_amount)}</strong></div>
-        ${isCodDeposit ? `<div class="flex-between" style="font-size:13px;"><span>Cọc trước (${o.deposit_percent || 5}%)</span><strong>${formatPrice(o.deposit_amount)}</strong></div>
+        <div class="flex-between"><span>Tổng</span><strong class="price-highlight">${formatPrice(o.total_amount)}</strong></div>
+        ${isCodDeposit ? `<div class="flex-between" style="font-size:13px;"><span>Thanh toán trước (${o.deposit_percent || 5}%${Number(o.shipping_fee) > 0 ? ' + ship' : ''})</span><strong>${formatPrice(o.deposit_amount)}</strong></div>
         <div class="flex-between" style="font-size:13px;"><span>Thanh toán khi nhận hàng</span><strong>${formatPrice(codRem)}</strong></div>` : ''}
         <div style="font-size:12px; color:#94a3b8; margin-top:6px;">Giao tới: ${esc(o.address || '')}${o.customer?.ward_name ? `, ${esc(o.customer.ward_name)}` : ''}${o.customer?.province ? `, ${esc(o.customer.province)}` : ''}</div>
-        <div style="font-size:12px; color:#94a3b8;">Thanh toán: ${o.payment_method === 'COD' ? (isCodDeposit ? `COD (cọc trước ${o.deposit_percent || 5}%, thu hộ ${formatPrice(codRem)})` : 'khi nhận hàng (COD)') : 'chuyển khoản'}</div>
+        <div style="font-size:12px; color:#94a3b8;">Thanh toán: ${o.payment_method === 'COD' ? (isCodDeposit ? `COD (trả trước ${o.deposit_percent || 5}%${Number(o.shipping_fee) > 0 ? ' + phí ship' : ''}, thu hộ ${formatPrice(codRem)})` : 'khi nhận hàng (COD)') : 'chuyển khoản'}</div>
         ${deliveryBlock(o)}
         ${o.shipping_ref_code ? shipmentBlock(o) : ''}
         ${o.review_url ? `<a class="btn-review-order" href="${esc(o.review_url)}"><i class="fa-solid fa-star"></i> Đánh giá sản phẩm trong đơn</a>` : ''}

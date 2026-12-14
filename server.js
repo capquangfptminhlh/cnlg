@@ -2126,7 +2126,8 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
       appliedVoucherCode = vr.code;
       appliedVoucherTitle = vr.title;
     }
-    const total_amount = Math.max(1000, subtotal - voucherGoodsDiscount + Math.max(0, ship.fee - voucherShippingDiscount));
+    const netShippingFee = Math.max(0, ship.fee - voucherShippingDiscount);
+    const total_amount = Math.max(1000, subtotal - voucherGoodsDiscount + netShippingFee);
     for (const it of orderItems) it.shipment_no = (ship.shipments || []).find(x => x.refs.includes(shipments.refOf(it)))?.no || 1;
     if (paymentMethod === 'COD' && total_amount > payOpts.cod.maxTotal) {
       const msg = payOpts.bank.enabled
@@ -2137,7 +2138,7 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
 
     const cfg = readConfig();
     const depositPercent = paymentMethod === 'COD' ? payOpts.cod.depositPercent : 0;
-    const depositAmount = paymentMethod === 'COD' && depositPercent > 0 ? payments.codDepositAmount(total_amount, depositPercent) : 0;
+    const depositAmount = paymentMethod === 'COD' && depositPercent > 0 ? payments.codDepositAmount(total_amount, depositPercent, netShippingFee) : 0;
     const codAmount = paymentMethod === 'COD' ? Math.max(0, total_amount - depositAmount) : 0;
     if (paymentMethod === 'COD' && depositAmount > 0 && !bankReady(cfg)) {
       return res.status(400).json({ success: false, error: `Cửa hàng chưa cấu hình tài khoản ngân hàng nhận cọc ${depositPercent}%. Vui lòng liên hệ Zalo hỗ trợ đơn hàng ${payments.ORDER_SUPPORT_ZALO}.` });
@@ -2235,7 +2236,7 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
       payment_timeout_minutes: timeout,
       items: orderItems.map(i => ({ id: i.id, variation_id: i.variation_id, variant_name: i.variant_name, name: i.name, price: i.price, quantity: i.quantity })),
       message: depositAmount > 0
-        ? `Đơn COD đã được tạo. Vui lòng chuyển khoản cọc trước ${depositPercent}% (${depositAmount.toLocaleString('vi-VN')} đ) để xác nhận đơn.`
+        ? `Đơn COD đã được tạo. Vui lòng chuyển khoản cọc trước ${depositPercent}% tiền hàng${netShippingFee > 0 ? ' + phí vận chuyển' : ''} (${depositAmount.toLocaleString('vi-VN')} đ) để xác nhận đơn.`
         : 'Đơn hàng đã được tạo. Đang khởi tạo mã thanh toán...'
     });
   } catch (err) {
@@ -2283,9 +2284,9 @@ app.get('/api/orders/:id/track', rateLimit('track', 10 * 60e3, 30), (req, res) =
   }
   const hasDeposit = order.payment_method === 'COD' && Number(order.deposit_amount) > 0;
   const timeline = [
-    { status: 'CREATED', at: order.created_at, label: order.payment_method === 'COD' ? (hasDeposit ? `Đặt hàng COD (cọc trước ${order.deposit_percent || 5}%)` : 'Đặt hàng – thanh toán khi nhận') : 'Đặt hàng' },
-    order.payment_reported_at && { status: 'PAYMENT_REPORTED', at: order.payment_reported_at, label: hasDeposit ? 'Đã báo chuyển cọc 5%' : 'Đã báo chuyển khoản' },
-    order.deposit_paid_at && { status: 'CONFIRMED', at: order.deposit_paid_at, label: `Đã nhận cọc 5% (${Number(order.deposit_amount).toLocaleString('vi-VN')} đ) – xác nhận đơn` },
+    { status: 'CREATED', at: order.created_at, label: order.payment_method === 'COD' ? (hasDeposit ? `Đặt hàng COD (cọc ${order.deposit_percent || 5}% + phí ship)` : 'Đặt hàng – thanh toán khi nhận') : 'Đặt hàng' },
+    order.payment_reported_at && { status: 'PAYMENT_REPORTED', at: order.payment_reported_at, label: hasDeposit ? 'Đã báo chuyển cọc 5% + phí ship' : 'Đã báo chuyển khoản' },
+    order.deposit_paid_at && { status: 'CONFIRMED', at: order.deposit_paid_at, label: `Đã nhận cọc (${Number(order.deposit_amount).toLocaleString('vi-VN')} đ) – xác nhận đơn` },
     order.paid_at && { status: 'PAID', at: order.paid_at, label: 'Cửa hàng đã nhận tiền' },
     order.processing_at && { status: 'PROCESSING', at: order.processing_at, label: order.dropbuy_sync?.shipping_ref_code ? `Đang giao – mã vận đơn ${order.dropbuy_sync.shipping_ref_code}` : 'Kho đang chuẩn bị hàng' },
     order.completed_at && { status: 'COMPLETED', at: order.completed_at, label: 'Giao hàng thành công' },

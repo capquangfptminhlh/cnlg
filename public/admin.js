@@ -651,8 +651,8 @@ function renderOrders(orders) {
       <td data-label="Thanh toán" style="white-space:nowrap;">
         <div class="ord-total-val">${formatPrice(o.total_amount)}</div>
         ${o.voucher_code && Number(o.voucher_discount) > 0 ? `<div style="font-size:11px; color:#047857; font-weight:700; margin-bottom:3px;"><i class="fa-solid fa-ticket"></i> ${esc(o.voucher_code)} (-${formatPrice(o.voucher_discount)})</div>` : ''}
-        <span class="ord-pay-badge ${o.payment_method === 'COD' ? 'cod' : 'bank'}">${o.payment_method === 'COD' ? (isCodDeposit ? `COD · Cọc ${o.deposit_percent || 5}%` : 'COD · Thu hộ') : 'Chuyển khoản'}</span>
-        ${isCodDeposit ? `<div style="font-size:11.5px; color:#c2410c; margin-top:4px; font-weight:600;" class="num">Cọc ${o.deposit_percent || 5}%: ${formatPrice(o.deposit_amount)}</div><div style="font-size:11.5px; color:#0f172a;" class="num">Thu hộ COD: ${formatPrice(codToCollect(o))}</div>` : ''}
+        <span class="ord-pay-badge ${o.payment_method === 'COD' ? 'cod' : 'bank'}">${o.payment_method === 'COD' ? (isCodDeposit ? `COD · Cọc ${o.deposit_percent || 5}%${Number(o.shipping_fee) > 0 ? ' + ship' : ''}` : 'COD · Thu hộ') : 'Chuyển khoản'}</span>
+        ${isCodDeposit ? `<div style="font-size:11.5px; color:#c2410c; margin-top:4px; font-weight:600;" class="num">Trả trước (${o.deposit_percent || 5}%${Number(o.shipping_fee) > 0 ? ' + ship' : ''}): ${formatPrice(o.deposit_amount)}</div><div style="font-size:11.5px; color:#0f172a;" class="num">Thu hộ COD: ${formatPrice(codToCollect(o))}</div>` : ''}
         ${ds.spend ? `<div style="font-size:11.5px; color:#64748b; margin-top:4px;" class="num">Quỹ kho: -${formatPrice(ds.spend)}</div><div style="font-size:11.5px; color:#059669; font-weight:600;" class="num">Lãi ròng: ${formatPrice(o.total_amount - ds.spend)}</div>` : ''}
         ${o.payment_via ? `<div style="font-size:11px; color:#059669; margin-top:3px;">✓ ${o.payment_via === 'admin' ? 'Xác nhận tay' : `Tự động (${esc(o.payment_via)})`}</div>` : ''}
         ${o.late_payment ? `<div style="font-size:11px; color:#dc2626; margin-top:3px;">⚠ Tiền về sau huỷ: ${formatPrice(o.late_payment.amount)}</div>` : ''}

@@ -26,6 +26,9 @@ describe('COD cọc trước 5% & Zalo hỗ trợ 0769888839', () => {
     assert.equal(payments.ORDER_SUPPORT_ZALO, '0769888839');
     assert.equal(payments.codDepositAmount(200000), 10000);
     assert.equal(payments.codDepositAmount(169000), 8450);
+    // 200.000đ tiền hàng + 30.000đ ship = 230.000đ -> cọc 5% tiền hàng (10.000đ) + 30.000đ ship = 40.000đ
+    assert.equal(payments.codDepositAmount(230000, 5, 30000), 40000);
+    assert.equal(payments.dueAmountForOrder({ payment_method: 'COD', total_amount: 230000, deposit_amount: 40000 }), 40000);
     assert.equal(payments.dueAmountForOrder({ payment_method: 'COD', total_amount: 200000, deposit_amount: 10000 }), 10000);
     assert.equal(payments.dueAmountForOrder({ payment_method: 'BANK', total_amount: 200000 }), 200000);
   });
@@ -127,7 +130,11 @@ describe('Giao diện khách hàng & Quản trị xử lý đơn hàng', () => {
     const app = read('public/app.js');
     const account = read('public/account.js');
     assert.match(html, /id="codDepositBox"/);
+    assert.match(html, /id="summaryCodGoodsDeposit"/);
+    assert.match(html, /id="summaryCodShip"/);
     assert.match(html, /Cọc trước 5%/);
+    assert.match(read('server.js'), /codDepositAmount\(total_amount,\s*depositPercent,\s*netShippingFee\)/);
+    assert.match(app, /checkoutEstimatedShipping/);
     assert.doesNotMatch(html, /bom hàng/i); // Không dùng từ nặng lời trước mặt khách
     assert.match(html, /https:\/\/zalo\.me\/0769888839/);
     assert.match(html, /0769888839/);

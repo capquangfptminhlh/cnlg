@@ -306,9 +306,10 @@ function orderSummary(o) {
   const codRemaining = o.cod_amount != null
     ? Number(o.cod_amount)
     : Math.max(0, (Number(o.total_amount) || 0) - (Number(o.deposit_amount) || 0));
+  const netShip = Math.max(0, (Number(o.shipping_fee) || 0) - (Number(o.voucher_shipping_discount) || 0));
   const payLabel = o.payment_method === 'COD'
     ? (Number(o.deposit_amount) > 0
-      ? `💵 COD (Cọc 5%: ${money(o.deposit_amount)} · Thu hộ khi giao: ${money(codRemaining)})`
+      ? `💵 COD (Cọc ${o.deposit_percent || 5}%${netShip > 0 ? ' + ship' : ''}: ${money(o.deposit_amount)} · Thu hộ khi giao: ${money(codRemaining)})`
       : '💵 COD (Thu hộ khi giao)')
     : '🏦 Chuyển khoản ngân hàng';
   const shipText = o.shipping_fee != null ? ` (Gồm ship: ${money(o.shipping_fee)})` : '';

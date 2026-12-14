@@ -31,9 +31,11 @@ function buildCustomerMessage(order, { storeName = 'Hoàng Minh Store', trackUrl
   const codRemaining = order.cod_amount != null
     ? Number(order.cod_amount)
     : Math.max(0, (Number(order.total_amount) || 0) - (Number(order.deposit_amount) || 0));
+  const netShip = Math.max(0, (Number(order.shipping_fee) || 0) - (Number(order.voucher_shipping_discount) || 0));
+  const depTag = netShip > 0 ? 'đã cọc trước 5% + ship' : 'đã cọc trước 5%';
   const pay = order.payment_method === 'COD'
     ? (Number(order.deposit_amount) > 0
-      ? `Tổng đơn: ${money(order.total_amount)} (đã cọc trước 5%: ${money(order.deposit_amount)}, thanh toán khi nhận hàng: ${money(codRemaining)})`
+      ? `Tổng đơn: ${money(order.total_amount)} (${depTag}: ${money(order.deposit_amount)}, thanh toán khi nhận hàng: ${money(codRemaining)})`
       : `Tổng thanh toán khi nhận hàng: ${money(order.total_amount)}`)
     : `Tổng đơn: ${money(order.total_amount)} (đã thanh toán)`;
   const sync = order.dropbuy_sync || {};

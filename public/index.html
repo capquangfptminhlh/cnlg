@@ -548,8 +548,8 @@
         <p>Các sàn TMĐT thu nhiều lớp phí sàn, thanh toán và quảng cáo nên nhà bán phải cộng thêm vào giá niêm yết. BESI bán trực tiếp từ kho nên phần chênh lệch đó được giảm thẳng vào giá cho bạn.</p>
       </div>
       <div class="bwt-card">
-        <strong><i class="fa-solid fa-hand-holding-dollar"></i> Cọc 5% có cam kết hoàn 100% trong ngày</strong>
-        <p>Tiền cọc 5% được trừ thẳng vào tổng đơn (khi nhận chỉ trả 95% còn lại). Nếu kho hết hàng, giao trễ quá hẹn hoặc không đúng mô tả, BESI hoàn đủ 100% tiền cọc qua Zalo trong ngày.</p>
+        <strong><i class="fa-solid fa-hand-holding-dollar"></i> Cọc 5% + phí ship · Hoàn cọc 100% trong ngày</strong>
+        <p>Tiền cọc 5% tiền hàng + phí vận chuyển được trừ thẳng vào tổng đơn (khi nhận chỉ kiểm tra hàng và trả 95% tiền hàng còn lại). Nếu kho hết hàng, giao trễ quá hẹn hoặc không đúng mô tả, BESI hoàn đủ 100% qua Zalo trong ngày.</p>
       </div>
       <div class="bwt-card">
         <strong><i class="fa-solid fa-box-open"></i> Mở hộp đồng kiểm — Đổi trả 7 ngày miễn phí</strong>
@@ -656,7 +656,7 @@
           <div class="pay-options">
             <label class="pay-option" id="payOptCod">
               <input type="radio" name="payMethod" value="COD">
-              <span><strong><i class="fa-solid fa-truck-fast"></i> Thanh toán khi nhận hàng (COD) · Cọc trước 5%</strong><small>Để xác nhận đơn và giữ hàng xuất kho ngay, quý khách vui lòng chuyển khoản trước 5% giá trị đơn — 95% còn lại kiểm tra hàng chuẩn mới thanh toán khi nhận</small></span>
+              <span><strong><i class="fa-solid fa-truck-fast"></i> Thanh toán khi nhận hàng (COD) · Cọc trước 5% + phí vận chuyển</strong><small>Để ưu tiên xuất kho ngay và hỗ trợ vận chuyển, quý khách chuyển khoản trước 5% tiền hàng + phí vận chuyển — khi nhận mở kiểm tra chuẩn hàng và chỉ trả 95% tiền hàng còn lại</small></span>
             </label>
             <label class="pay-option" id="payOptBank">
               <input type="radio" name="payMethod" value="BANK">
@@ -708,10 +708,12 @@
           </div>
           <div class="cod-deposit-callout" id="codDepositBox" hidden>
             <div class="cod-deposit-head"><i class="fa-solid fa-shield-halved"></i> Chính sách xác nhận đơn COD</div>
-            <p class="cod-deposit-desc">Để ưu tiên đóng gói và giữ hàng xuất kho nhanh chóng, quý khách vui lòng chuyển khoản cọc trước <strong id="codDepositPctLabel">5%</strong> giá trị đơn hàng (được trừ thẳng vào tổng đơn).</p>
+            <p class="cod-deposit-desc">Để ưu tiên đóng gói và giữ hàng xuất kho nhanh chóng, quý khách vui lòng chuyển khoản trước <strong id="codDepositPctLabel">5%</strong> tiền hàng cộng phí vận chuyển (được trừ thẳng vào tổng đơn).</p>
             <div class="cod-deposit-rows">
-              <div class="flex-between"><span>Chuyển khoản trước (<span id="codDepositPctSpan">5%</span>):</span><strong id="summaryCodDeposit">0 đ</strong></div>
-              <div class="flex-between"><span>Thanh toán khi nhận hàng:</span><strong id="summaryCodRemaining">0 đ</strong></div>
+              <div class="flex-between"><span>Cọc tiền hàng (<span id="codDepositPctSpan">5%</span>):</span><span id="summaryCodGoodsDeposit">0 đ</span></div>
+              <div class="flex-between" id="summaryCodShipRow"><span>Phí vận chuyển thanh toán trước:</span><span id="summaryCodShip">0 đ</span></div>
+              <div class="flex-between"><strong>Tổng chuyển khoản trước:</strong><strong id="summaryCodDeposit">0 đ</strong></div>
+              <div class="flex-between"><span>Thanh toán khi nhận hàng (95% tiền hàng):</span><strong id="summaryCodRemaining">0 đ</strong></div>
             </div>
           </div>
         </div>

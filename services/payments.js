@@ -15,11 +15,13 @@ const ORDER_CODE_RE = /HM[0-9A-F]{8}/i;
 const COD_DEPOSIT_PERCENT = 5;
 const ORDER_SUPPORT_ZALO = '0769888839';
 
-function codDepositAmount(totalAmount, percent = COD_DEPOSIT_PERCENT) {
+function codDepositAmount(totalAmount, percent = COD_DEPOSIT_PERCENT, shippingFee = 0) {
   const total = Number(totalAmount) || 0;
   const pct = Number(percent);
   if (!(total > 0) || !(pct > 0)) return 0;
-  return Math.round(total * pct / 100);
+  const ship = Math.max(0, Math.round(Number(shippingFee) || 0));
+  const goods = Math.max(0, total - ship);
+  return Math.min(Math.round(total), Math.round(goods * pct / 100) + ship);
 }
 
 function dueAmountForOrder(order) {
