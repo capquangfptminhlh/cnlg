@@ -84,6 +84,17 @@
           ? `<span class="si-save-chip"><i class="fa-solid fa-fire-flame-curved"></i> Rẻ hơn ${fmtCompact(savedAmt)}</span>`
           : `<span class="si-save-chip is-base"><i class="fa-solid fa-check-double"></i> Lẻ = Giá sỉ</span>`}
         <div class="fs-warranty-line"><i class="fa-solid fa-shield-halved"></i> ${escHtml(warrantyText)}</div>
+        ${(() => {
+          const soldQty = Math.floor(Number(p.sold_count) || 0);
+          if (soldQty <= 0) return '';
+          const soldTxt = soldQty < 1000
+            ? `Đã bán ${soldQty}`
+            : `Đã bán ${String(Math.floor(soldQty / 100) / 10).replace('.', ',').replace(/,0$/, '')}k`;
+          const stockQty = Math.max(0, Math.floor(Number(p.stock) || 0));
+          const totalPool = soldQty + stockQty;
+          const pctFill = totalPool > 0 ? Math.min(96, Math.max(18, Math.round((soldQty / totalPool) * 100))) : 50;
+          return `<div class="fs-sold-bar"><span class="fs-sold-fill" style="width:${pctFill}%"></span><span class="fs-sold-label"><i class="fa-solid fa-fire-flame-curved"></i> ${escHtml(soldTxt)}</span></div>`;
+        })()}
         <div class="fs-actions">
           <button type="button" class="fs-cart-btn" data-shop-cart="${id}" aria-label="Thêm vào giỏ"><i class="fa-solid fa-cart-plus"></i></button>
           <button type="button" class="fs-buy-btn" data-shop-buy="${id}">Chốt Giá Sỉ</button>

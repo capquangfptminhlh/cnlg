@@ -81,3 +81,26 @@ test('số đã bán: chỉ đơn thật, không tính đơn huỷ / đơn thử
   assert.equal(m.get(101), 6); // (2 + 1) × 2 đơn
   assert.equal(m.get(102), 2);
 });
+
+test('lượt bán Shopee: server xuất sold_count thật, hỗ trợ sort=sold-desc, UI định dạng Đã bán X/Xk', () => {
+  const root = path.join(__dirname, '..');
+  const srv = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
+  const fsJs = fs.readFileSync(path.join(root, 'public', 'flash-sale.js'), 'utf8');
+  const homeJs = fs.readFileSync(path.join(root, 'public', 'marketplace-home.js'), 'utf8');
+  const convJs = fs.readFileSync(path.join(root, 'public', 'besi-conversion.js'), 'utf8');
+
+  assert.match(srv, /function realSoldCount\(/);
+  assert.match(srv, /const soldCount = realSoldCount\(p\);/);
+  assert.match(srv, /sold_count:\s*soldCount/);
+  assert.match(srv, /sort === 'sold-desc'/);
+  assert.match(html, /value="sold-desc"/);
+  assert.match(html, /data-store-action="sort-sold"/);
+  assert.match(appJs, /function formatShopeeSold\(/);
+  assert.match(appJs, /card-shopee-sold/);
+  assert.match(fsJs, /fs-sold-bar/);
+  assert.match(homeJs, /case 'sort-sold':/);
+  assert.match(homeJs, /card-shopee-sold/);
+  assert.match(convJs, /besi-pick-sold/);
+});

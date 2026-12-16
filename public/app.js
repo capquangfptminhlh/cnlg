@@ -734,6 +734,14 @@ function renderProducts(appendFrom = null) {
   productGrid.innerHTML = state.products.map(productCardHtml).join('');
 }
 
+function formatShopeeSold(n) {
+  const qty = Math.floor(Number(n) || 0);
+  if (qty <= 0) return '';
+  if (qty < 1000) return `Đã bán ${qty}`;
+  const k = Math.floor(qty / 100) / 10;
+  return `Đã bán ${String(k).replace('.', ',').replace(/,0$/, '')}k`;
+}
+
 function productCardHtml(p) {
     const soldOut = p.in_stock === false;
     return `
@@ -765,6 +773,7 @@ function productCardHtml(p) {
           <span title="${esc(p.warranty || 'Không bảo hành')}">${esc(shortWarranty(p.warranty))}</span>
           ${cardStockText(p)}
         </div>
+        ${Number(p.sold_count) > 0 ? `<div class="card-shopee-sold"><span class="shopee-sold-text"><i class="fa-solid fa-fire-flame-curved"></i> ${esc(formatShopeeSold(p.sold_count))}</span></div>` : ''}
 
         <div class="card-actions-row">
           <button class="btn-add-mini" title="Thêm vào giỏ" aria-label="Thêm vào giỏ" onclick="addToCart(${p.id})" ${soldOut ? 'disabled' : ''}>
@@ -1053,7 +1062,7 @@ function renderDetailModal(prod) {
             <label class="detail-eta-to">Giao tới <select id="detailEtaProvince" aria-label="Tỉnh/thành nhận hàng"><option value="">Chọn tỉnh/thành</option></select></label></div>
         </div>` : ''}
 
-        <div class="detail-social" id="detailSocial" hidden></div>
+        <div class="detail-social" id="detailSocial"${Number(prod.sold_count) > 0 ? '' : ' hidden'}>${Number(prod.sold_count) > 0 ? `<div class="ds-line"><span class="ds-sold"><i class="fa-solid fa-fire-flame-curved"></i> <b>${esc(formatShopeeSold(prod.sold_count))}</b></span></div>` : ''}</div>
         <ul class="detail-trust" aria-label="Cam kết khi mua">
           <li><i class="fa-solid fa-box-open" aria-hidden="true"></i><span><b>Đồng kiểm 100%</b> đúng mẫu mới trả tiền</span></li>
           <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><span><b>Hoàn cọc 100%</b> nếu hết hàng hoặc giao sai</span></li>
@@ -1120,7 +1129,7 @@ async function loadDetailReviews(productId) {
   const starsOf = n => '<span class="rv-mini-stars" aria-hidden="true">' + [1, 2, 3, 4, 5].map(i => `<i class="fa-${i <= Math.round(n) ? 'solid' : 'regular'} fa-star"></i>`).join('') + '</span>';
   const parts = [];
   if (d.count > 0) parts.push(`<span class="ds-rating">${starsOf(d.average)} <b>${String(d.average).replace('.', ',')}</b> (${d.count} đánh giá)</span>`);
-  if (d.sold >= 5) parts.push(`<span class="ds-sold">Đã bán <b>${Number(d.sold).toLocaleString('vi-VN')}</b></span>`);
+  if (d.sold > 0) parts.push(`<span class="ds-sold"><i class="fa-solid fa-fire-flame-curved"></i> <b>${esc(formatShopeeSold(d.sold))}</b></span>`);
   if (!parts.length) return;
   box.innerHTML = `<div class="ds-line">${parts.join('<span class="ds-dot">·</span>')}</div>` +
     (d.items.length ? `<details class="ds-reviews"><summary>Xem đánh giá của khách</summary>${d.items.map(r => `

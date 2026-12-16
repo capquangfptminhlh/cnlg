@@ -53,6 +53,11 @@
     if (orig > price && pct >= 5) {
       priceRow.append(textEl('span', 'besi-pick-off', `-${Math.round(pct)}%`));
     }
+    const sold = Math.floor(Number(item.sold_count) || 0);
+    if (sold > 0) {
+      const soldLabel = sold < 1000 ? `Đã bán ${sold}` : `Đã bán ${String(Math.floor(sold / 100) / 10).replace('.', ',').replace(/,0$/, '')}k`;
+      priceRow.append(textEl('span', 'besi-pick-sold', soldLabel));
+    }
     summary.append(title,priceRow);preview.append(img,summary);
     const buy=document.createElement('button');
     buy.type='button';buy.className='besi-pick-buy';

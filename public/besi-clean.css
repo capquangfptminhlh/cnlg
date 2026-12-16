@@ -383,3 +383,13 @@ body.show-adv-filters #advFilters > .besi-universal-finder { margin-top: 4px; }
 .er-zalo { font-size: 12.5px; font-weight: 700; color: #0369a1; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
 .er-zalo:hover { text-decoration: underline; }
 .er-btns { display: flex; gap: 8px; }
+.bfs-pill.is-bestseller { background: linear-gradient(135deg, #ee4d2d, #ff7337); color: #fff; border-color: #ee4d2d; font-weight: 700; }
+.bfs-pill.is-bestseller:hover { filter: brightness(1.06); }
+.card-shopee-sold { display: flex; align-items: center; margin-top: 4px; font-size: 11.5px; color: #757575; font-weight: 600; }
+.shopee-sold-text { display: inline-flex; align-items: center; gap: 4px; color: #ee4d2d; background: #fff5f1; border: 1px solid #ffd5c7; padding: 1px 7px; border-radius: 999px; line-height: 1.5; }
+.shopee-sold-text i { font-size: 10.5px; color: #ee4d2d; }
+.fs-sold-bar { position: relative; height: 18px; border-radius: 999px; background: #ffd8cc; overflow: hidden; margin: 6px 0 4px; display: flex; align-items: center; justify-content: center; }
+.fs-sold-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, #ee4d2d, #ff7337); }
+.fs-sold-label { position: relative; z-index: 1; font-size: 10.5px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); letter-spacing: .1px; display: inline-flex; align-items: center; gap: 4px; }
+.besi-pick-sold { font-size: 10.5px; font-weight: 700; color: #ee4d2d; background: #fff5f1; border: 1px solid #ffd5c7; border-radius: 999px; padding: 1px 6px; margin-left: auto; white-space: nowrap; }
+.detail-social .ds-sold i { color: #ee4d2d; margin-right: 3px; }

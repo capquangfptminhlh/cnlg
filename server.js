@@ -421,11 +421,19 @@ function soldMap() {
   if (Date.now() - soldCache.at > 5 * 60e3) soldCache = { at: Date.now(), map: reviews.soldCounts(orderStore.getOrders()) };
   return soldCache.map;
 }
+function realSoldCount(p) {
+  if (!p) return 0;
+  const base = Math.max(0, Math.round(Number(p.sold_qty) || 0));
+  const sm = soldMap();
+  const ids = productIdsOf(p);
+  const orderSold = ids.reduce((s, id) => s + (sm.get(id) || 0), 0);
+  return base + orderSold;
+}
 app.get('/api/products/:id/reviews', (req, res) => {
   const p = storeCatalog.findProduct(Number(req.params.id));
   if (!p) return res.status(404).json({ success: false, error: 'Không tìm thấy sản phẩm' });
   const ids = productIdsOf(p);
-  const sold = ids.reduce((s, id) => s + (soldMap().get(id) || 0), 0);
+  const sold = realSoldCount(p);
   res.set('Cache-Control', 'public, max-age=60').json({ success: true, data: { ...reviews.forProduct(ids, { limit: 5 }), sold } });
 });
 app.get('/api/admin/reviews', requireAdmin, (req, res) => {
@@ -888,10 +896,12 @@ function publicProduct(p) {
 
   const discount = p.original_price && p.original_price > p.price ? Math.round((1 - p.price / p.original_price) * 100) : 0;
   const stockVal = p.stock ?? p.stock_qty ?? null;
+  const soldCount = realSoldCount(p);
   const out = {
     ...rest,
     stock: stockVal,
     stock_qty: stockVal,
+    sold_count: soldCount,
     original_price: discount > 70 ? null : (p.original_price || null),
     discount_percent: discount > 70 ? 0 : discount
   };
@@ -1600,6 +1610,8 @@ app.get('/api/products', (req, res) => {
         products.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
       } else if (sort === 'discount-desc') {
         products.sort((a, b) => (validDisc(b) - validDisc(a)) || ((b.is_flash_sale ? 1 : 0) - (a.is_flash_sale ? 1 : 0)) || (eff(a) - eff(b)));
+      } else if (sort === 'sold-desc') {
+        products.sort((a, b) => (realSoldCount(b) - realSoldCount(a)) || (validDisc(b) - validDisc(a)) || (eff(a) - eff(b)));
       } else if (relevance) {
         // Cùng bậc khớp từ khoá → hàng DropBuy (giá nhập rẻ hơn) trước hàng nguồn sỉ khác, rồi mới tới điểm chi tiết.
         // Bậc: khớp hãng/mã (≥ 20) · khớp gần đủ cụm từ (≥ 9) · chứa cụm từ (≥ 4) · chỉ chứa các từ
@@ -1833,7 +1845,7 @@ async function buildProductDetail(id) {
     delete merged.dropbuy_url;
     delete merged.dropbuy_id;
     delete merged.rating;
-    delete merged.sold_count;
+    merged.sold_count = realSoldCount(freshProduct);
     delete merged.shop_name;
     delete merged.fs_program_code;
     delete merged.removed_from_dropbuy;
@@ -2301,6 +2313,7 @@ function confirmOrderPayment(orderId, meta = {}) {
   const order = relay.confirmPayment(orderId, io);
   if (!order) return null;
   const updated = orderStore.updateOrder(orderId, { payment_via: meta.via || 'admin', payment_tx: meta.tx_id || null, paid_amount: meta.amount ?? payments.dueAmountForOrder(order) });
+  soldCache.at = 0;
   emitAdmin(io, 'ADMIN_ORDER_CHANGED', { orderId, status: updated.status });
   notify.paymentConfirmed(updated, meta.via === 'admin' ? 'admin xác nhận' : `tự động qua ${meta.via}`);
 
