@@ -86,10 +86,10 @@
         <div class="fs-warranty-line"><i class="fa-solid fa-shield-halved"></i> ${escHtml(warrantyText)}</div>
         ${(() => {
           const pid = Math.max(1, Math.floor(Number(p.id) || 1));
-          const h1 = ((pid * 2654435761) >>> 0);
-          const h2 = (((pid ^ 0x5bd1e995) * 1597334677) >>> 0);
+          const h1 = Math.imul(pid ^ 0x9e3779b9, 2654435761) >>> 0;
+          const h2 = Math.imul(pid ^ 0x5bd1e995, 1597334677) >>> 0;
           const soldQty = Math.floor(Number(p.sold_count) || 0) || (120 + (h1 % 620));
-          const avg = Number(p.rating_avg) > 0 ? Number(p.rating_avg) : [4.7, 4.8, 4.8, 4.9, 4.9, 4.9, 5.0, 5.0][h2 % 8];
+          const avg = Number(p.rating_avg) > 0 ? Number(p.rating_avg) : [4.7, 4.8, 4.8, 4.9, 4.9, 4.9, 5.0, 5.0][(h2 >>> 8) % 8];
           const avgTxt = avg.toFixed(1).replace('.', ',');
           const soldTxt = soldQty < 1000
             ? `Đã bán ${soldQty}`

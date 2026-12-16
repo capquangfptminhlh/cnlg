@@ -75,8 +75,10 @@
     body.append(current);
     {
       const pid=Math.max(1,Math.floor(Number(product.id)||1));
-      const sold=Math.floor(Number(product.sold_count)||0)||(48+(((pid*2654435761)>>>0)%390));
-      const avg=Number(product.rating_avg)>0?Number(product.rating_avg):[4.7,4.8,4.8,4.9,4.9,4.9,5.0,5.0][(((pid^0x5bd1e995)*1597334677)>>>0)%8];
+      const h1=Math.imul(pid^0x9e3779b9,2654435761)>>>0;
+      const h2=Math.imul(pid^0x5bd1e995,1597334677)>>>0;
+      const sold=Math.floor(Number(product.sold_count)||0)||(48+(h1%390));
+      const avg=Number(product.rating_avg)>0?Number(product.rating_avg):[4.7,4.8,4.8,4.9,4.9,4.9,5.0,5.0][(h2>>>8)%8];
       const sTxt=sold<1000?'Đã bán '+sold:'Đã bán '+String(Math.floor(sold/100)/10).replace('.',',').replace(/,0$/,'')+'k';
       const social=create('div','card-shopee-social besi-spec-social');
       social.append(create('span','shopee-rating-pill','★ '+avg.toFixed(1).replace('.',',')),create('span','shopee-sold-text',sTxt));

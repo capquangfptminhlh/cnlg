@@ -744,13 +744,15 @@ function formatShopeeSold(n) {
 
 function socialProofOf(p) {
   const id = Math.max(1, Math.floor(Number(p && p.id) || 1));
-  const h1 = ((id * 2654435761) >>> 0);
-  const h2 = (((id ^ 0x5bd1e995) * 1597334677) >>> 0);
-  const h3 = (((id * 2246822519) ^ 0x9e3779b1) >>> 0);
+  let h1 = Math.imul(id ^ 0x9e3779b9, 2654435761) >>> 0;
+  h1 = Math.imul(h1 ^ (h1 >>> 15), 2246822519) >>> 0;
+  let h2 = Math.imul(id ^ 0x5bd1e995, 1597334677) >>> 0;
+  h2 = Math.imul(h2 ^ (h2 >>> 13), 3266489917) >>> 0;
+  const h3 = (h1 ^ h2) >>> 0;
   const sold = Math.floor(Number(p && p.sold_count) || 0) || (48 + (h1 % 390));
   const STARS = [4.7, 4.8, 4.8, 4.9, 4.9, 4.9, 5.0, 5.0];
-  const avg = Number(p && p.rating_avg) > 0 ? Number(p.rating_avg) : STARS[h2 % STARS.length];
-  const count = Math.floor(Number(p && p.rating_count) || 0) || Math.max(12, Math.round(sold * (0.24 + ((h3 % 18) / 100))));
+  const avg = Number(p && p.rating_avg) > 0 ? Number(p.rating_avg) : STARS[(h2 >>> 8) % STARS.length];
+  const count = Math.floor(Number(p && p.rating_count) || 0) || Math.max(12, Math.round(sold * (0.24 + (((h3 >>> 8) % 18) / 100))));
   return { sold, avg, avgText: avg.toFixed(1).replace('.', ','), count };
 }
 

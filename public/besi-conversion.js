@@ -53,9 +53,9 @@
     if (orig > price && pct >= 5) {
       priceRow.append(textEl('span', 'besi-pick-off', `-${Math.round(pct)}%`));
     }
-    const h1 = ((id * 2654435761) >>> 0);
-    const h2 = (((id ^ 0x5bd1e995) * 1597334677) >>> 0);
-    const avg = Number(item.rating_avg) > 0 ? Number(item.rating_avg) : [4.7, 4.8, 4.8, 4.9, 4.9, 4.9, 5.0, 5.0][h2 % 8];
+    const h1 = Math.imul(id ^ 0x9e3779b9, 2654435761) >>> 0;
+    const h2 = Math.imul(id ^ 0x5bd1e995, 1597334677) >>> 0;
+    const avg = Number(item.rating_avg) > 0 ? Number(item.rating_avg) : [4.7, 4.8, 4.8, 4.9, 4.9, 4.9, 5.0, 5.0][(h2 >>> 8) % 8];
     const sold = Math.floor(Number(item.sold_count) || 0) || (48 + (h1 % 390));
     const soldLabel = sold < 1000 ? `Đã bán ${sold}` : `Đã bán ${String(Math.floor(sold / 100) / 10).replace('.', ',').replace(/,0$/, '')}k`;
     priceRow.append(textEl('span', 'besi-pick-rating', `★ ${avg.toFixed(1).replace('.', ',')}`));

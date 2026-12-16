@@ -432,16 +432,18 @@ function realSoldCount(p) {
 function socialProofFor(p) {
   const realSold = realSoldCount(p);
   const id = Math.max(1, Math.floor(Number(p && p.id) || 1));
-  const h1 = ((id * 2654435761) >>> 0);
-  const h2 = (((id ^ 0x5bd1e995) * 1597334677) >>> 0);
-  const h3 = (((id * 2246822519) ^ 0x9e3779b1) >>> 0);
+  let h1 = Math.imul(id ^ 0x9e3779b9, 2654435761) >>> 0;
+  h1 = Math.imul(h1 ^ (h1 >>> 15), 2246822519) >>> 0;
+  let h2 = Math.imul(id ^ 0x5bd1e995, 1597334677) >>> 0;
+  h2 = Math.imul(h2 ^ (h2 >>> 13), 3266489917) >>> 0;
+  const h3 = (h1 ^ h2) >>> 0;
   const price = Math.max(0, Number(p && p.price) || 0);
-  const isBudgetOrHot = price > 0 && price <= 250000 && (h1 % 5 === 0 || Boolean(p && p.is_flash_sale));
+  const isBudgetOrHot = price > 0 && price <= 250000 && ((h1 & 3) === 0 || Boolean(p && p.is_flash_sale));
   const baseSold = isBudgetOrHot ? (420 + (h1 % 860)) : (48 + (h1 % 390));
   const sold = realSold + baseSold;
   const STARS = [4.7, 4.8, 4.8, 4.9, 4.9, 4.9, 5.0, 5.0];
-  const baseAvg = STARS[h2 % STARS.length];
-  const ratio = 0.24 + ((h3 % 18) / 100);
+  const baseAvg = STARS[(h2 >>> 8) % STARS.length];
+  const ratio = 0.24 + (((h3 >>> 8) % 18) / 100);
   const baseCount = Math.max(12, Math.round(sold * ratio));
   return { sold, realSold, baseAvg, baseCount };
 }
