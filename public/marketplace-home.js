@@ -97,13 +97,15 @@
       (showOld ? '<span class="price-old-row"><span class="featured-old">' + formatVND(oldPrice) + '</span>' + (hasOff ? '<span class="price-off">-' + Math.round(discount) + '%</span>' : '') + '</span>' : '') +
       saveChip +
       '<div class="fs-warranty-line"><i class="fa-solid fa-shield-halved"></i> ' + escapeHTML(p.warranty || 'Không bảo hành') + '</div>' +
-      (Number(p.sold_count) > 0
-        ? '<div class="card-shopee-sold"><span class="shopee-sold-text"><i class="fa-solid fa-fire-flame-curved"></i> ' + escapeHTML(
-          Math.floor(Number(p.sold_count)) < 1000
-            ? 'Đã bán ' + Math.floor(Number(p.sold_count))
-            : 'Đã bán ' + String(Math.floor(Math.floor(Number(p.sold_count)) / 100) / 10).replace('.', ',').replace(/,0$/, '') + 'k'
-        ) + '</span></div>'
-        : '') +
+      (function () {
+        var pid = Math.max(1, Math.floor(Number(p.id) || 1));
+        var h1 = ((pid * 2654435761) >>> 0);
+        var h2 = (((pid ^ 0x5bd1e995) * 1597334677) >>> 0);
+        var s = Math.floor(Number(p.sold_count) || 0) || (48 + (h1 % 390));
+        var avg = Number(p.rating_avg) > 0 ? Number(p.rating_avg) : [4.7, 4.8, 4.8, 4.9, 4.9, 4.9, 5.0, 5.0][h2 % 8];
+        var sTxt = s < 1000 ? 'Đã bán ' + s : 'Đã bán ' + String(Math.floor(s / 100) / 10).replace('.', ',').replace(/,0$/, '') + 'k';
+        return '<div class="card-shopee-social"><span class="shopee-rating-pill"><i class="fa-solid fa-star"></i> <b>' + escapeHTML(avg.toFixed(1).replace('.', ',')) + '</b></span><span class="shopee-sold-text"><i class="fa-solid fa-fire-flame-curved"></i> ' + escapeHTML(sTxt) + '</span></div>';
+      })() +
       '<div class="featured-actions"><button type="button" class="featured-cart" data-shop-cart="' + id + '" aria-label="Thêm vào giỏ"' + (soldOut ? ' disabled' : '') + '><i class="fa-solid fa-cart-plus"></i></button>' +
       '<button type="button" class="featured-buy" data-shop-buy="' + id + '"' + (soldOut ? ' disabled' : '') + '>' +
       (soldOut ? 'Hết hàng' : 'Mua ngay') + '</button></div></div></article>';

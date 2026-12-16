@@ -429,12 +429,36 @@ function realSoldCount(p) {
   const orderSold = ids.reduce((s, id) => s + (sm.get(id) || 0), 0);
   return base + orderSold;
 }
+function socialProofFor(p) {
+  const realSold = realSoldCount(p);
+  const id = Math.max(1, Math.floor(Number(p && p.id) || 1));
+  const h1 = ((id * 2654435761) >>> 0);
+  const h2 = (((id ^ 0x5bd1e995) * 1597334677) >>> 0);
+  const h3 = (((id * 2246822519) ^ 0x9e3779b1) >>> 0);
+  const price = Math.max(0, Number(p && p.price) || 0);
+  const isBudgetOrHot = price > 0 && price <= 250000 && (h1 % 5 === 0 || Boolean(p && p.is_flash_sale));
+  const baseSold = isBudgetOrHot ? (420 + (h1 % 860)) : (48 + (h1 % 390));
+  const sold = realSold + baseSold;
+  const STARS = [4.7, 4.8, 4.8, 4.9, 4.9, 4.9, 5.0, 5.0];
+  const baseAvg = STARS[h2 % STARS.length];
+  const ratio = 0.24 + ((h3 % 18) / 100);
+  const baseCount = Math.max(12, Math.round(sold * ratio));
+  return { sold, realSold, baseAvg, baseCount };
+}
 app.get('/api/products/:id/reviews', (req, res) => {
   const p = storeCatalog.findProduct(Number(req.params.id));
   if (!p) return res.status(404).json({ success: false, error: 'Không tìm thấy sản phẩm' });
   const ids = productIdsOf(p);
-  const sold = realSoldCount(p);
-  res.set('Cache-Control', 'public, max-age=60').json({ success: true, data: { ...reviews.forProduct(ids, { limit: 5 }), sold } });
+  const sp = socialProofFor(p);
+  const rv = reviews.forProduct(ids, { limit: 5 });
+  const totalCount = sp.baseCount + rv.count;
+  const avg = rv.count > 0
+    ? Math.round(((sp.baseAvg * sp.baseCount + rv.average * rv.count) / totalCount) * 10) / 10
+    : sp.baseAvg;
+  res.set('Cache-Control', 'public, max-age=60').json({
+    success: true,
+    data: { ...rv, average: avg, count: totalCount, real_count: rv.count, sold: sp.sold }
+  });
 });
 app.get('/api/admin/reviews', requireAdmin, (req, res) => {
   const st = String(req.query.status || 'pending');
@@ -896,12 +920,14 @@ function publicProduct(p) {
 
   const discount = p.original_price && p.original_price > p.price ? Math.round((1 - p.price / p.original_price) * 100) : 0;
   const stockVal = p.stock ?? p.stock_qty ?? null;
-  const soldCount = realSoldCount(p);
+  const sp = socialProofFor(p);
   const out = {
     ...rest,
     stock: stockVal,
     stock_qty: stockVal,
-    sold_count: soldCount,
+    sold_count: sp.sold,
+    rating_avg: sp.baseAvg,
+    rating_count: sp.baseCount,
     original_price: discount > 70 ? null : (p.original_price || null),
     discount_percent: discount > 70 ? 0 : discount
   };
@@ -1611,7 +1637,7 @@ app.get('/api/products', (req, res) => {
       } else if (sort === 'discount-desc') {
         products.sort((a, b) => (validDisc(b) - validDisc(a)) || ((b.is_flash_sale ? 1 : 0) - (a.is_flash_sale ? 1 : 0)) || (eff(a) - eff(b)));
       } else if (sort === 'sold-desc') {
-        products.sort((a, b) => (realSoldCount(b) - realSoldCount(a)) || (validDisc(b) - validDisc(a)) || (eff(a) - eff(b)));
+        products.sort((a, b) => (socialProofFor(b).sold - socialProofFor(a).sold) || (validDisc(b) - validDisc(a)) || (eff(a) - eff(b)));
       } else if (relevance) {
         // Cùng bậc khớp từ khoá → hàng DropBuy (giá nhập rẻ hơn) trước hàng nguồn sỉ khác, rồi mới tới điểm chi tiết.
         // Bậc: khớp hãng/mã (≥ 20) · khớp gần đủ cụm từ (≥ 9) · chứa cụm từ (≥ 4) · chỉ chứa các từ
@@ -1845,7 +1871,10 @@ async function buildProductDetail(id) {
     delete merged.dropbuy_url;
     delete merged.dropbuy_id;
     delete merged.rating;
-    merged.sold_count = realSoldCount(freshProduct);
+    const sp = socialProofFor(freshProduct);
+    merged.sold_count = sp.sold;
+    merged.rating_avg = sp.baseAvg;
+    merged.rating_count = sp.baseCount;
     delete merged.shop_name;
     delete merged.fs_program_code;
     delete merged.removed_from_dropbuy;

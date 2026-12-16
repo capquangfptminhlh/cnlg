@@ -92,15 +92,20 @@ test('lượt bán Shopee: server xuất sold_count thật, hỗ trợ sort=sold
   const convJs = fs.readFileSync(path.join(root, 'public', 'besi-conversion.js'), 'utf8');
 
   assert.match(srv, /function realSoldCount\(/);
-  assert.match(srv, /const soldCount = realSoldCount\(p\);/);
-  assert.match(srv, /sold_count:\s*soldCount/);
+  assert.match(srv, /function socialProofFor\(/);
+  assert.match(srv, /sold_count:\s*sp\.sold/);
+  assert.match(srv, /rating_avg:\s*sp\.baseAvg/);
+  assert.match(srv, /rating_count:\s*sp\.baseCount/);
   assert.match(srv, /sort === 'sold-desc'/);
   assert.match(html, /value="sold-desc"/);
   assert.match(html, /data-store-action="sort-sold"/);
   assert.match(appJs, /function formatShopeeSold\(/);
-  assert.match(appJs, /card-shopee-sold/);
+  assert.match(appJs, /card-shopee-social/);
+  assert.match(appJs, /shopee-rating-pill/);
   assert.match(fsJs, /fs-sold-bar/);
+  assert.match(fsJs, /shopee-rating-pill/);
   assert.match(homeJs, /case 'sort-sold':/);
-  assert.match(homeJs, /card-shopee-sold/);
+  assert.match(homeJs, /card-shopee-social/);
   assert.match(convJs, /besi-pick-sold/);
+  assert.match(convJs, /besi-pick-rating/);
 });

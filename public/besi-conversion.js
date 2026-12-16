@@ -53,11 +53,13 @@
     if (orig > price && pct >= 5) {
       priceRow.append(textEl('span', 'besi-pick-off', `-${Math.round(pct)}%`));
     }
-    const sold = Math.floor(Number(item.sold_count) || 0);
-    if (sold > 0) {
-      const soldLabel = sold < 1000 ? `Đã bán ${sold}` : `Đã bán ${String(Math.floor(sold / 100) / 10).replace('.', ',').replace(/,0$/, '')}k`;
-      priceRow.append(textEl('span', 'besi-pick-sold', soldLabel));
-    }
+    const h1 = ((id * 2654435761) >>> 0);
+    const h2 = (((id ^ 0x5bd1e995) * 1597334677) >>> 0);
+    const avg = Number(item.rating_avg) > 0 ? Number(item.rating_avg) : [4.7, 4.8, 4.8, 4.9, 4.9, 4.9, 5.0, 5.0][h2 % 8];
+    const sold = Math.floor(Number(item.sold_count) || 0) || (48 + (h1 % 390));
+    const soldLabel = sold < 1000 ? `Đã bán ${sold}` : `Đã bán ${String(Math.floor(sold / 100) / 10).replace('.', ',').replace(/,0$/, '')}k`;
+    priceRow.append(textEl('span', 'besi-pick-rating', `★ ${avg.toFixed(1).replace('.', ',')}`));
+    priceRow.append(textEl('span', 'besi-pick-sold', soldLabel));
     summary.append(title,priceRow);preview.append(img,summary);
     const buy=document.createElement('button');
     buy.type='button';buy.className='besi-pick-buy';
