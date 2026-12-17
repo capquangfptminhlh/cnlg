@@ -94,8 +94,8 @@ test('lượt bán Shopee: server xuất sold_count thật, hỗ trợ sort=sold
   assert.match(srv, /function realSoldCount\(/);
   assert.match(srv, /function socialProofFor\(/);
   assert.match(srv, /sold_count:\s*sp\.sold/);
-  assert.match(srv, /rating_avg:\s*sp\.baseAvg/);
-  assert.match(srv, /rating_count:\s*sp\.baseCount/);
+  assert.match(srv, /rating_avg:\s*sp\.avg/);
+  assert.match(srv, /rating_count:\s*sp\.count/);
   assert.match(srv, /sort === 'sold-desc'/);
   assert.match(html, /value="sold-desc"/);
   assert.match(html, /data-store-action="sort-sold"/);

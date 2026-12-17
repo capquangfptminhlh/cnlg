@@ -61,7 +61,7 @@ test('trang /sp/: bố cục "xem sản phẩm" từ máy chủ (bài SP ở đ�
   assert.match(seo, /demoteHero: true, bodyClass: 'is-product-view'/);
   assert.match(read('public/seo-ssr.css'), /body\.is-product-view #discovery/);
   const app = read('public/app.js');
-  assert.match(app, /function clearProductHash\(\) \{\n\s*leaveProductView\(\);/);
+  assert.match(app, /function clearProductHash\(\) \{\r?\n\s*leaveProductView\(\);/);
 });
 
 test('bundle.css rút gọn an toàn: không còn chú thích, nhỏ hơn bản gốc, giữ nguyên quy tắc', () => {
@@ -110,7 +110,7 @@ test('<head>: bundle.css đứng đầu; Font Awesome tải sau lần hiện đ�
 test('khung chi tiết SP có sẵn kích thước cuối ngay lúc đang tải (không bung ra gây xô lệch)', () => {
   const css = read('public/besi-clean.css');
   assert.match(css, /#productDetailModal \.product-modal-dialog \{ min-height: calc\(100dvh - 36px\); \}/);
-  assert.match(css, /@media \(max-width: 760px\) \{\n  #productDetailModal \.product-modal-dialog \{ min-height: calc\(100dvh - 8px\); \}/);
+  assert.match(css, /@media \(max-width: 760px\) \{\r?\n  #productDetailModal \.product-modal-dialog \{ min-height: calc\(100dvh - 8px\); \}/);
 });
 
 test('làm nóng ảnh SP: dùng đúng ảnh chính của trang SSR + đúng khoá bộ nhớ đệm của route /cdn; tắt được', () => {

@@ -742,18 +742,16 @@ function formatShopeeSold(n) {
   return `Đã bán ${String(k).replace('.', ',').replace(/,0$/, '')}k`;
 }
 
+// Chỉ số THẬT từ máy chủ (đánh giá đã duyệt, lượt bán thật) – không tự sinh khi thiếu
 function socialProofOf(p) {
-  const id = Math.max(1, Math.floor(Number(p && p.id) || 1));
-  let h1 = Math.imul(id ^ 0x9e3779b9, 2654435761) >>> 0;
-  h1 = Math.imul(h1 ^ (h1 >>> 15), 2246822519) >>> 0;
-  let h2 = Math.imul(id ^ 0x5bd1e995, 1597334677) >>> 0;
-  h2 = Math.imul(h2 ^ (h2 >>> 13), 3266489917) >>> 0;
-  const h3 = (h1 ^ h2) >>> 0;
-  const sold = Math.floor(Number(p && p.sold_count) || 0) || (48 + (h1 % 390));
-  const STARS = [4.7, 4.8, 4.8, 4.9, 4.9, 4.9, 5.0, 5.0];
-  const avg = Number(p && p.rating_avg) > 0 ? Number(p.rating_avg) : STARS[(h2 >>> 8) % STARS.length];
-  const count = Math.floor(Number(p && p.rating_count) || 0) || Math.max(12, Math.round(sold * (0.24 + (((h3 >>> 8) % 18) / 100))));
-  return { sold, avg, avgText: avg.toFixed(1).replace('.', ','), count };
+  const sold = Math.max(0, Math.floor(Number(p && p.sold_count) || 0));
+  const count = Math.max(0, Math.floor(Number(p && p.rating_count) || 0));
+  const avg = count > 0 ? Number(p.rating_avg) || 0 : 0;
+  return { sold, avg, avgText: avg ? avg.toFixed(1).replace('.', ',') : '', count };
+}
+function socialProofHtml(sp) {
+  if (!sp.count && !sp.sold) return '';
+  return `<div class="card-shopee-social">${sp.count ? `<span class="shopee-rating-pill" title="${sp.count} đánh giá"><i class="fa-solid fa-star"></i> <b>${esc(sp.avgText)}</b></span>` : ''}${sp.sold ? `<span class="shopee-sold-text"><i class="fa-solid fa-fire-flame-curved"></i> ${esc(formatShopeeSold(sp.sold))}</span>` : ''}</div>`;
 }
 
 function productCardHtml(p) {
@@ -788,10 +786,7 @@ function productCardHtml(p) {
           <span title="${esc(p.warranty || 'Không bảo hành')}">${esc(shortWarranty(p.warranty))}</span>
           ${cardStockText(p)}
         </div>
-        <div class="card-shopee-social">
-          <span class="shopee-rating-pill" title="${sp.count} đánh giá"><i class="fa-solid fa-star"></i> <b>${esc(sp.avgText)}</b></span>
-          <span class="shopee-sold-text"><i class="fa-solid fa-fire-flame-curved"></i> ${esc(formatShopeeSold(sp.sold))}</span>
-        </div>
+        ${socialProofHtml(sp)}
 
         <div class="card-actions-row">
           <button class="btn-add-mini" title="Thêm vào giỏ" aria-label="Thêm vào giỏ" onclick="addToCart(${p.id})" ${soldOut ? 'disabled' : ''}>
@@ -1083,7 +1078,10 @@ function renderDetailModal(prod) {
         ${(() => {
           const sp = socialProofOf(prod);
           const starsHtml = '<span class="rv-mini-stars" aria-hidden="true">' + [1, 2, 3, 4, 5].map(i => `<i class="fa-${i <= Math.round(sp.avg) ? 'solid' : 'regular'} fa-star"></i>`).join('') + '</span>';
-          return `<div class="detail-social" id="detailSocial"><div class="ds-line"><span class="ds-rating">${starsHtml} <b>${esc(sp.avgText)}</b> (${sp.count.toLocaleString('vi-VN')} đánh giá)</span><span class="ds-dot">·</span><span class="ds-sold"><i class="fa-solid fa-fire-flame-curved"></i> <b>${esc(formatShopeeSold(sp.sold))}</b></span></div></div>`;
+          const parts = [];
+          if (sp.count) parts.push(`<span class="ds-rating">${starsHtml} <b>${esc(sp.avgText)}</b> (${sp.count.toLocaleString('vi-VN')} đánh giá)</span>`);
+          if (sp.sold) parts.push(`<span class="ds-sold"><i class="fa-solid fa-fire-flame-curved"></i> <b>${esc(formatShopeeSold(sp.sold))}</b></span>`);
+          return `<div class="detail-social" id="detailSocial"><div class="ds-line">${parts.join('<span class="ds-dot">·</span>')}</div></div>`;
         })()}
         <ul class="detail-trust" aria-label="Cam kết khi mua">
           <li><i class="fa-solid fa-box-open" aria-hidden="true"></i><span><b>Đồng kiểm 100%</b> đúng mẫu mới trả tiền</span></li>

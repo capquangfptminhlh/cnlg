@@ -401,3 +401,17 @@ body.show-adv-filters #advFilters > .besi-universal-finder { margin-top: 4px; }
 .detail-social .rv-mini-stars i { color: #f59e0b; }
 .detail-social .ds-sold i { color: #ee4d2d; margin-right: 3px; }
 .besi-spec-social { margin: 4px 0 6px; }
+
+/* Thuộc tính hidden luôn ẩn thật (trước đây .cart-recovery-bar, #drawerSavingsRow, #drawerDepositHint đặt display:flex
+   nên vẫn hiện khi JS đã ẩn → mọi khách thấy "Bạn còn sản phẩm trong giỏ" dù giỏ trống) */
+[hidden] { display: none !important; }
+
+/* Trang danh mục: không chèn các khối kiểu trang chủ lên trên lưới SP (trước đây hiện sau khi trang đã vẽ → nhảy 0,16–0,80).
+   Đầu trang danh mục đã có danh mục con; các khối này vẫn hiện ở trang chủ. */
+body.is-category-view #besiFunnelStrip,
+body.is-category-view #besiForYouSection,
+body.is-category-view #recentViewedBar,
+body.is-category-view #storeVoucherShelf { display: none !important; }
+
+/* Không có thương hiệu nào trong catalog (máy chủ gắn body.no-brands): ẩn thanh thương hiệu từ HTML → không nhảy trang */
+body.no-brands #brandBar { display: none !important; }

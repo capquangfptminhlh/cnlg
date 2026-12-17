@@ -299,7 +299,9 @@ function renderHomePage(req, config, total, extra = {}) {
   ${trackingScriptsHtml(config)}`;
   return inject(getTemplate(), {
     head, top: extra.headHtml || '', grid: extra.gridHtml || '', pager: extra.pagerHtml || '',
-    footer: extra.footerHtml || '', demoteHero: !!extra.headHtml, bodyClass: extra.bodyClass || ''
+    footer: extra.footerHtml || '', demoteHero: !!extra.headHtml,
+    // no-brands: catalog không có thương hiệu nào → ẩn sẵn thanh thương hiệu (chỉ còn 1 nút "Tất cả" trông như hỏng)
+    bodyClass: [extra.bodyClass, extra.noBrands && 'no-brands'].filter(Boolean).join(' ')
   });
 }
 

@@ -85,11 +85,11 @@
           : `<span class="si-save-chip is-base"><i class="fa-solid fa-check-double"></i> Lẻ = Giá sỉ</span>`}
         <div class="fs-warranty-line"><i class="fa-solid fa-shield-halved"></i> ${escHtml(warrantyText)}</div>
         ${(() => {
-          const pid = Math.max(1, Math.floor(Number(p.id) || 1));
-          const h1 = Math.imul(pid ^ 0x9e3779b9, 2654435761) >>> 0;
-          const h2 = Math.imul(pid ^ 0x5bd1e995, 1597334677) >>> 0;
-          const soldQty = Math.floor(Number(p.sold_count) || 0) || (120 + (h1 % 620));
-          const avg = Number(p.rating_avg) > 0 ? Number(p.rating_avg) : [4.7, 4.8, 4.8, 4.9, 4.9, 4.9, 5.0, 5.0][(h2 >>> 8) % 8];
+          // chỉ số thật: chưa có đánh giá / lượt bán thì không hiện
+          const soldQty = Math.max(0, Math.floor(Number(p.sold_count) || 0));
+          const rc = Math.max(0, Math.floor(Number(p.rating_count) || 0));
+          if (!rc && !soldQty) return '';
+          const avg = rc ? Number(p.rating_avg) || 0 : 0;
           const avgTxt = avg.toFixed(1).replace('.', ',');
           const soldTxt = soldQty < 1000
             ? `Đã bán ${soldQty}`
@@ -97,7 +97,7 @@
           const stockQty = Math.max(0, Math.floor(Number(p.stock) || 0));
           const totalPool = soldQty + stockQty;
           const pctFill = totalPool > 0 ? Math.min(96, Math.max(24, Math.round((soldQty / totalPool) * 100))) : 55;
-          return `<div class="fs-social-row"><span class="shopee-rating-pill"><i class="fa-solid fa-star"></i> <b>${escHtml(avgTxt)}</b></span><div class="fs-sold-bar"><span class="fs-sold-fill" style="width:${pctFill}%"></span><span class="fs-sold-label"><i class="fa-solid fa-fire-flame-curved"></i> ${escHtml(soldTxt)}</span></div></div>`;
+          return `<div class="fs-social-row">${rc ? `<span class="shopee-rating-pill"><i class="fa-solid fa-star"></i> <b>${escHtml(avgTxt)}</b></span>` : ''}${soldQty ? `<div class="fs-sold-bar"><span class="fs-sold-fill" style="width:${pctFill}%"></span><span class="fs-sold-label"><i class="fa-solid fa-fire-flame-curved"></i> ${escHtml(soldTxt)}</span></div>` : ''}</div>`;
         })()}
         <div class="fs-actions">
           <button type="button" class="fs-cart-btn" data-shop-cart="${id}" aria-label="Thêm vào giỏ"><i class="fa-solid fa-cart-plus"></i></button>
