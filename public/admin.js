@@ -300,6 +300,8 @@ async function loadCustomers() {
     document.getElementById('cpRound').value = r.roundTo ?? 1000;
     document.getElementById('cpCap').checked = r.capAtListed !== false;
     document.getElementById('cpEnabled').checked = r.enabled !== false;
+    const cpPostLink = document.getElementById('cpPostLink');
+    if (cpPostLink) cpPostLink.checked = r.postLinkWholesale !== false;
     updateCpExample();
     setCustomerBadge(json.counts);
     if (custFilter === 'pending' && !json.counts.pending) custFilter = 'all';
@@ -325,7 +327,8 @@ async function saveCustomerPricing() {
       markupPercent: Number(document.getElementById('cpMarkup').value),
       roundTo: Number(document.getElementById('cpRound').value),
       capAtListed: document.getElementById('cpCap').checked,
-      enabled: document.getElementById('cpEnabled').checked
+      enabled: document.getElementById('cpEnabled').checked,
+      postLinkWholesale: document.getElementById('cpPostLink')?.checked !== false
     };
     const json = await (await adminFetch('/api/admin/customer-pricing', { method: 'POST', body: JSON.stringify(body) })).json();
     if (!json.success) throw new Error(json.error);
@@ -633,7 +636,7 @@ function renderOrders(orders) {
         ${ds.shipping_ref_code ? `<div style="font-size:11px; color:#64748b; margin-top:2px;">VĐ: <code>${esc(ds.shipping_ref_code)}</code></div>` : ''}
       </td>
       <td data-label="Khách hàng">
-        <div class="ord-cust-name">${esc(o.customer?.name || '—')}${o.price_tier === 'wholesale' ? ' <span class="ord-tier-tag is-si" title="Khách sỉ đã duyệt – mua giá sỉ">Khách sỉ</span>' : o.price_tier === 'retail' ? ' <span class="ord-tier-tag" title="Khách chưa đăng nhập – mua giá lẻ">Giá lẻ</span>' : ''}</div>
+        <div class="ord-cust-name">${esc(o.customer?.name || '—')}${o.price_pass === 'post-link' ? ' <span class="ord-tier-tag is-si" title="Khách chưa đăng ký, bấm từ link bài đăng nhóm – mua giá sỉ ghi trong bài">Giá sỉ · link bài đăng</span>' : o.price_tier === 'wholesale' ? ' <span class="ord-tier-tag is-si" title="Khách sỉ đã duyệt – mua giá sỉ">Khách sỉ</span>' : o.price_tier === 'retail' ? ' <span class="ord-tier-tag" title="Khách chưa đăng nhập – mua giá lẻ">Giá lẻ</span>' : ''}</div>
         <div class="ord-cust-phone">
           <span>${esc(o.customer?.phone || '')}</span>
           ${/^0\d{9}$/.test(digits) ? `<a class="ord-zalo-btn" href="https://zalo.me/${digits}" target="_blank" rel="noopener" title="Nhắn Zalo cho khách">Zalo</a>` : ''}

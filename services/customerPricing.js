@@ -8,11 +8,15 @@
  * Catalog, cache chi tiết… luôn giữ giá sỉ; giá lẻ chỉ đổi ở cổng ra (API, socket, SEO, giỏ, đặt hàng).
  * Mặc định an toàn là GIÁ LẺ: chỗ nào không xác định được khách thì không lộ giá sỉ.
  *
- * config.customerPricing = { enabled: true, markupPercent: 20, capAtListed: true, roundTo: 1000 }
+ * Ngoại lệ có chủ ý: người bấm link BÀI ĐĂNG NHÓM có vé (?g=, services/postPass.js) được giá sỉ 7 ngày –
+ * giá trong bài là giá sỉ, link phải mở đúng giá đó. Tắt bằng postLinkWholesale: false.
+ *
+ * config.customerPricing = { enabled: true, markupPercent: 20, capAtListed: true, roundTo: 1000, postLinkWholesale: true }
  */
 const customers = require('./customers');
+const postPass = require('./postPass');
 
-const DEFAULTS = { enabled: true, markupPercent: 20, capAtListed: true, roundTo: 1000 };
+const DEFAULTS = { enabled: true, markupPercent: 20, capAtListed: true, roundTo: 1000, postLinkWholesale: true };
 
 function normalizeRules(raw = {}) {
   const r = { ...DEFAULTS, ...(raw || {}) };
@@ -21,7 +25,8 @@ function normalizeRules(raw = {}) {
     enabled: r.enabled !== false,
     markupPercent: num(r.markupPercent, DEFAULTS.markupPercent, 0, 200),
     capAtListed: r.capAtListed !== false,
-    roundTo: num(r.roundTo, DEFAULTS.roundTo, 1, 100000)
+    roundTo: num(r.roundTo, DEFAULTS.roundTo, 1, 100000),
+    postLinkWholesale: r.postLinkWholesale !== false
   };
 }
 
@@ -63,7 +68,8 @@ function retailizeDeep(value, rules, depth = 0) {
 
 /** 'wholesale' | 'retail' cho request / handshake socket. */
 function tierOfCookie(cookieHeader) {
-  return customers.isWholesale(customers.fromCookieHeader(cookieHeader)) ? 'wholesale' : 'retail';
+  if (customers.isWholesale(customers.fromCookieHeader(cookieHeader))) return 'wholesale';
+  return postPass.fromCookieHeader(cookieHeader) ? 'wholesale' : 'retail';
 }
 const tierOf = req => tierOfCookie(req?.headers?.cookie);
 

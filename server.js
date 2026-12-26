@@ -69,6 +69,7 @@ const besiSpecLocalAI = require('./services/besi/specLocalAI');
 const specReviewStore = createSpecReviewStore();
 const shipments = require('./services/shipments');
 const postRef = require('./services/postRef');
+const postPass = require('./services/postPass');
 const deliveryEta = require('./services/deliveryEta');
 
 const CARRIER = { V: 'Viettel Post', S: 'SPX Express' };
@@ -187,6 +188,9 @@ app.use(cors({ origin: process.env.CORS_ORIGIN || false }));
 app.use(express.json({ limit: '1mb' }));
 // Link bài đăng Zalo có ?r=mã → nhớ mã vào cookie để biết bài/nhóm nào ra đơn (services/postRef.js)
 app.use(postRef.capture);
+// Link bài đăng có vé ?g= (app CRM của shop gắn) → người bấm xem + mua đúng GIÁ SỈ ghi trong bài, 7 ngày (services/postPass.js)
+postPass.configure(() => customerPricing.normalizeRules(readConfig().customerPricing).postLinkWholesale);
+app.use(postPass.capture);
 // Giá theo khách: khách sỉ đã duyệt thấy giá sỉ, còn lại giá lẻ – đổi ở cổng ra, catalog/cache vẫn giữ giá sỉ
 const customerPriceRules = () => customerPricing.normalizeRules(readConfig().customerPricing);
 app.use(['/api/products', '/api/flash-sale', '/api/besi/products'], customerPricing.priceResponses(() => readConfig().customerPricing));
@@ -2110,7 +2114,9 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
     }));
     // Giá khách trả: khách sỉ đã duyệt = giá sỉ, còn lại = giá lẻ (cùng công thức khách đã thấy trên web)
     const buyer = customers.fromRequest(req);
-    const priceTier = customers.isWholesale(buyer) ? 'wholesale' : 'retail';
+    // Khách chưa đăng ký nhưng bấm từ link bài đăng nhóm có vé → cũng giá sỉ (đúng giá ghi trong bài)
+    const pricePass = customers.isWholesale(buyer) ? null : postPass.fromRequest(req);
+    const priceTier = customers.isWholesale(buyer) || pricePass ? 'wholesale' : 'retail';
     const toTier = tierPriceFn(req);
     for (const { line, r } of checked) {
       if (!(Number(r.price) > 0)) continue;
@@ -2202,6 +2208,7 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
       shipments: (ship.shipments || []).map(({ refs, ...x }) => x),
       delivery_eta: ship.eta || null,
       price_tier: priceTier,
+      ...(pricePass ? { price_pass: 'post-link', price_pass_by: pricePass.issuer_id } : {}),
       customer_id: buyer?.id || null,
       weight_gram: ship.weight_gram,
       live_verified: orderItems.every(i => i.live_verified)
@@ -3313,6 +3320,15 @@ app.get('/api/admin/techmall/products', requireAdmin, (req, res) => {
 // ───────────── Tài khoản khách sỉ (tự đăng ký → admin duyệt → thấy giá sỉ) ─────────────
 const sameOrigin = (req, res, next) => (isSameOriginMutation(req) ? next() : res.status(403).json({ success: false, error: 'Yêu cầu không hợp lệ.' }));
 const accountView = c => ({ logged_in: !!c, tier: customers.isWholesale(c) ? 'wholesale' : 'retail', customer: customers.view(c) });
+/** Như accountView, thêm trường hợp khách CHƯA đăng nhập nhưng đang giữ vé giá sỉ theo link bài đăng. */
+const accountViewFor = req => {
+  const view = accountView(customers.fromRequest(req));
+  if (view.tier !== 'wholesale') {
+    const pass = postPass.fromRequest(req);
+    if (pass) Object.assign(view, { tier: 'wholesale', via: 'post-link', pass_expires_at: pass.expires_at });
+  }
+  return view;
+};
 const STATUS_MSG = {
   pending: 'Tài khoản đang chờ cửa hàng duyệt. Trong lúc chờ bạn vẫn mua được với giá lẻ.',
   rejected: 'Tài khoản khách sỉ chưa được duyệt. Vui lòng liên hệ cửa hàng.',
@@ -3320,7 +3336,17 @@ const STATUS_MSG = {
 };
 
 app.get('/api/account/me', (req, res) => {
-  res.set('Cache-Control', 'private, no-store').json({ success: true, data: accountView(customers.fromRequest(req)) });
+  res.set('Cache-Control', 'private, no-store').json({ success: true, data: accountViewFor(req) });
+});
+
+// App CRM của shop (đăng nhập bằng tài khoản khách sỉ đã duyệt) xin vé để gắn vào link bài đăng nhóm:
+// người bấm link xem + mua đúng giá sỉ ghi trong bài mà không phải đăng ký (services/postPass.js).
+app.post('/api/account/post-pass', sameOrigin, rateLimit('acct-post-pass', 60 * 60e3, 30), (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const c = customers.fromRequest(req);
+  if (!customers.isWholesale(c)) return res.status(403).json({ success: false, error: 'Chỉ tài khoản khách sỉ đã duyệt mới tạo được link giá sỉ.' });
+  if (!postPass.isEnabled()) return res.status(409).json({ success: false, error: 'Cửa hàng đang tắt giá sỉ theo link bài đăng.' });
+  res.json({ success: true, data: postPass.issue(c) });
 });
 
 app.post('/api/account/register', sameOrigin, rateLimit('acct-register', 60 * 60e3, 5), (req, res) => {
@@ -3424,7 +3450,7 @@ app.delete('/api/admin/customers/:id', requireAdmin, (req, res) => {
   res.json({ success: true });
 });
 
-// { enabled, markupPercent, capAtListed, roundTo }
+// { enabled, markupPercent, capAtListed, roundTo, postLinkWholesale }
 app.post('/api/admin/customer-pricing', requireAdmin, (req, res) => {
   const cfg = readConfig();
   cfg.customerPricing = customerPricing.normalizeRules({ ...customerPriceRules(), ...(req.body || {}) });

@@ -159,6 +159,8 @@ function remove(id) {
 }
 
 const sign = body => crypto.createHmac('sha256', getSecret()).update(body).digest('base64url');
+/** Chữ ký chỉ gồm 0-9a-f (đặt được trong link mà app chat không cắt nhầm) – dùng cho vé giá sỉ theo link bài đăng. */
+const signHex = (body, len = 16) => crypto.createHmac('sha256', getSecret()).update(String(body)).digest('hex').slice(0, len);
 
 /**
  * Vé xem một đơn: chỉ máy chủ tạo được (HMAC). Trả cho người đặt lúc đặt hàng và cho người tra
@@ -199,5 +201,5 @@ function clearCookie(res, secure) {
 
 module.exports = {
   COOKIE, STATUSES, normPhone, register, createByAdmin, generatePassword, login, setStatus, resetPassword, remove, getAll, view,
-  sessionToken, orderKey, checkOrderKey, fromCookieHeader, fromRequest, isWholesale, setCookie, clearCookie
+  sessionToken, orderKey, checkOrderKey, signHex, fromCookieHeader, fromRequest, isWholesale, setCookie, clearCookie
 };

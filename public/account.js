@@ -1,4 +1,5 @@
 /* Tài khoản KHÁCH SỈ: đăng nhập (đã duyệt) mới thấy giá sỉ; chưa đăng nhập = giá lẻ.
+ * Ngoại lệ: khách bấm từ link bài đăng nhóm có vé (account.via === 'post-link') được giá sỉ 7 ngày, không cần đăng nhập.
  * Giá luôn do máy chủ tính theo cookie – file này chỉ hiện nút, hộp đăng nhập/đăng ký và đặt
  * <body data-tier="wholesale|retail"> để chữ trên thẻ SP nói đúng loại giá. */
 (() => {
@@ -10,6 +11,7 @@
     account = a || account;
     document.body.dataset.tier = account.tier === 'wholesale' ? 'wholesale' : 'retail';
     renderButton();
+    renderPassBar();
     prefillCheckout();
     window.dispatchEvent(new CustomEvent('storefront:tier', { detail: account }));
   }
@@ -32,7 +34,34 @@
     let line2 = 'Đăng nhập';
     if (c && account.tier === 'wholesale') { line1 = esc(c.name.split(' ').pop()); line2 = '<b class="acct-tier-si">Giá sỉ</b>'; }
     else if (c) { line1 = esc(c.name.split(' ').pop()); line2 = '<b class="acct-tier-wait">Chờ duyệt</b>'; }
+    else if (viaPostLink()) { line1 = 'Giá sỉ'; line2 = '<b class="acct-tier-si">theo link nhóm</b>'; }
     btn.innerHTML = `<i class="fa-solid fa-user-tie"></i><span>${line1}<br>${line2}</span>`;
+  }
+
+  /** Khách chưa đăng nhập nhưng đang giữ vé giá sỉ theo link bài đăng nhóm. */
+  const viaPostLink = () => !account.customer && account.tier === 'wholesale' && account.via === 'post-link';
+  const passUntil = () => {
+    const d = new Date(account.pass_expires_at || '');
+    return Number.isNaN(d.getTime()) ? '' : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+  };
+  /**
+   * Dải báo đầu khu sản phẩm: giá đang xem là GIÁ SỈ của bài đăng, đặt được luôn. Trên điện thoại nút tài khoản
+   * bị ẩn nên đây là chỗ duy nhất nói rõ cho khách vì sao giá khớp với bài trong nhóm.
+   */
+  function renderPassBar() {
+    let bar = document.getElementById('postPassBar');
+    if (!viaPostLink()) { if (bar) bar.remove(); return; }
+    if (!bar) {
+      const anchor = document.getElementById('catalog') || document.querySelector('main');
+      if (!anchor) return;
+      bar = document.createElement('div');
+      bar.id = 'postPassBar';
+      bar.setAttribute('role', 'status');
+      bar.style.cssText = 'margin:8px 12px;padding:9px 12px;border-radius:12px;background:#ecfdf3;border:1px solid #a6f4c5;color:#05603a;font-size:13.5px;line-height:1.4;font-weight:600;display:flex;gap:8px;align-items:flex-start;';
+      anchor.insertBefore(bar, anchor.firstChild);
+    }
+    const until = passUntil();
+    bar.innerHTML = `<i class="fa-solid fa-circle-check" style="margin-top:3px"></i><span>Bạn đang xem <b>GIÁ SỈ</b> theo link từ nhóm${until ? ` (đến hết ${esc(until)})` : ''} – đặt được luôn, không cần đăng ký.</span>`;
   }
 
   function modal() {
@@ -111,7 +140,9 @@
     } else {
       title.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Đăng nhập khách sỉ';
       body.innerHTML = `<form class="checkout-form" id="acctForm">
-          <p class="acct-lead">${note ? esc(note) : 'Giá trên web đang là <b>giá lẻ</b>. Khách sỉ đã được duyệt đăng nhập để xem và mua theo giá sỉ.'}</p>
+          <p class="acct-lead">${note ? esc(note) : (viaPostLink()
+            ? `Bạn đang xem và mua theo <b>giá sỉ</b> nhờ link từ nhóm${passUntil() ? ` (đến hết ${passUntil()})` : ''}. Muốn giữ giá sỉ lâu dài thì đăng ký khách sỉ.`
+            : 'Giá trên web đang là <b>giá lẻ</b>. Khách sỉ đã được duyệt đăng nhập để xem và mua theo giá sỉ.')}</p>
           <div class="form-row"><div class="form-field"><label>Số điện thoại</label><input name="phone" type="tel" required autocomplete="username"></div>
           <div class="form-field"><label>Mật khẩu</label><input name="password" type="password" required autocomplete="current-password"></div></div>
           <div class="acct-err" id="acctErr" hidden></div>
@@ -242,6 +273,15 @@
     const t = e.target.closest('#accountBtn, [data-store-action="account"]');
     if (t) { e.preventDefault(); e.stopPropagation(); show(t.dataset.acctView || 'login'); }
   }, true);
+
+  // Vé ?g= đã thành cookie ở máy chủ → bỏ khỏi thanh địa chỉ (link gọn, khách chép link gửi người khác không kèm vé)
+  try {
+    const u = new URL(window.location.href);
+    if (u.searchParams.has('g')) {
+      u.searchParams.delete('g');
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    }
+  } catch (e) {}
 
   document.body.dataset.tier = 'retail';
   fetch('/api/account/me', { credentials: 'same-origin', cache: 'no-store' })
