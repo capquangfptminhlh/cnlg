@@ -62,7 +62,7 @@ function submit(order, items) {
   const allowed = new Map(pendingItems(order).map(i => [i.product_id, i]));
   const list = getAll().slice();
   const created = [];
-  for (const it of items.slice(0, 30)) {
+  for (const it of items) {
     const pid = Number(it.product_id);
     const rating = Math.round(Number(it.rating));
     if (!allowed.has(pid)) continue;

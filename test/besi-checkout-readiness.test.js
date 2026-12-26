@@ -99,3 +99,11 @@ test('backend rejects unsupported payment methods and gives actionable COD advic
  assert.equal(guard.evaluate({cod:{enabled:true,maxTotal:20000000},bank:{enabled:false}},'COD',20000000).allowed,true);
  assert.equal(guard.evaluate({cod:{enabled:true,maxTotal:20000000},bank:{enabled:false}},'COD',20000001).allowed,false);
 });
+
+test('checkout allows unlimited items and per-item quantities (no 30-item or 50-qty cap)',()=>{
+ const server=read('server.js');
+ const app=read('public/app.js');
+ assert.doesNotMatch(server,/items\.length > 30|Tối đa 30 mặt hàng mỗi đơn|MAX_QTY_PER_ITEM/);
+ assert.doesNotMatch(server,/priceCartLines\(items\.slice\(0,\s*30\)/);
+ assert.doesNotMatch(app,/Math\.min\(50,|modalQty >= 50|item\.quantity >= 50/);
+});

@@ -157,7 +157,6 @@ const io = new Server(server, {
 const PORT = process.env.HOANGMINH_PORT || 3000;
 const DATA_DIR = path.join(__dirname, 'data');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
-const MAX_QTY_PER_ITEM = 50;
 
 // Sau reverse proxy (nginx / Cloudflare) đặt TRUST_PROXY=1 để lấy đúng IP khách cho giới hạn tần suất
 if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
@@ -185,7 +184,7 @@ app.use(['/api/taobao/browser-quote','/api/taobao/browser-products'],(req,res,ne
   next();
 });
 app.use(cors({ origin: process.env.CORS_ORIGIN || false }));
-app.use(express.json({ limit: '100kb' }));
+app.use(express.json({ limit: '1mb' }));
 // Link bài đăng Zalo có ?r=mã → nhớ mã vào cookie để biết bài/nhóm nào ra đơn (services/postRef.js)
 app.use(postRef.capture);
 // Giá theo khách: khách sỉ đã duyệt thấy giá sỉ, còn lại giá lẻ – đổi ở cổng ra, catalog/cache vẫn giữ giá sỉ
@@ -1942,7 +1941,7 @@ async function priceCartLines(items, toTier = (price) => price) {
   for (const it of items) {
     const p = catalog.get(Number(it.id));
     if (!p) continue;
-    const qty = Math.max(1, Math.min(MAX_QTY_PER_ITEM, Number(it.quantity) || 1));
+    const qty = Math.max(1, Math.floor(Number(it.quantity) || 1));
     if (p.source) {
       lines.push({ id: p.id, name: p.name, category: p.category || p.category_name || '', variation_id: p.variation_id, quantity: qty, price: toTier(p.price, p.original_price), weight_gram: p.weight_gram || 0, source: p.source });
       continue;
@@ -1977,7 +1976,7 @@ app.post('/api/vouchers/validate', rateLimit('voucher-check', 60e3, 40), async (
   try {
     const { code, items, phone } = req.body || {};
     if (!Array.isArray(items) || items.length === 0) return res.status(400).json({ success: false, error: 'Giỏ hàng trống' });
-    const lines = await priceCartLines(items.slice(0, 30), tierPriceFn(req));
+    const lines = await priceCartLines(items, tierPriceFn(req));
     const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
     const returning = phone ? isReturningCustomerPhone(phone) : null;
     const vr = vouchers.evaluateVoucher({ code, subtotal, lines, phone, isReturningCustomer: returning });
@@ -2008,7 +2007,7 @@ app.post('/api/shipping/quote', rateLimit('quote', 10 * 60e3, 60), async (req, r
     const { province, items, ward_id, voucher_code, phone } = req.body || {};
     if (!Array.isArray(items) || items.length === 0) return res.status(400).json({ success: false, error: 'Giỏ hàng trống' });
     if (!shipping.regionOf(province)) return res.status(400).json({ success: false, error: 'Vui lòng chọn Tỉnh/Thành phố nhận hàng hợp lệ.' });
-    const lines = await priceCartLines(items.slice(0, 30), tierPriceFn(req));
+    const lines = await priceCartLines(items, tierPriceFn(req));
     const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
     const q = await quoteShipping({ province, wardId: Number(ward_id) || null, subtotal, lines });
     const rawCode = String(voucher_code || '').trim();
@@ -2068,7 +2067,6 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
       return res.status(400).json({ success: false, error: 'Số điện thoại không hợp lệ.' });
     }
     if (!shipping.regionOf(province)) return res.status(400).json({ success: false, error: 'Vui lòng chọn Tỉnh/Thành phố nhận hàng.' });
-    if (items.length > 30) return res.status(400).json({ success: false, error: 'Tối đa 30 mặt hàng mỗi đơn.' });
     // Phường/xã phải đúng danh mục DropBuy để kho giao đúng địa chỉ
     let addr = null;
     try {
@@ -2084,8 +2082,8 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
     for (const it of items) {
       const id = Number(it?.id);
       const qty = Number(it?.quantity);
-      if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY_PER_ITEM) {
-        return res.status(400).json({ success: false, error: `Số lượng không hợp lệ (1–${MAX_QTY_PER_ITEM}).` });
+      if (!Number.isInteger(qty) || qty < 1) {
+        return res.status(400).json({ success: false, error: 'Số lượng sản phẩm không hợp lệ (tối thiểu 1).' });
       }
       if (!known.has(id)) {
         const found = storeCatalog.findProduct(id);
@@ -2095,7 +2093,7 @@ app.post('/api/orders/checkout', rateLimit('checkout', 10 * 60e3, 8), async (req
       const vid = it?.variation_id ? String(it.variation_id) : null;
       const key = `${id}:${vid || ''}`;
       const cur = merged.get(key) || { id, variation_id: vid, quantity: 0, expected: null };
-      cur.quantity = Math.min(MAX_QTY_PER_ITEM, cur.quantity + qty);
+      cur.quantity += qty;
       if (Number.isFinite(Number(it?.price))) cur.expected = Number(it.price);
       merged.set(key, cur);
     }

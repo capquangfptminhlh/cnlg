@@ -1101,7 +1101,7 @@ function renderDetailModal(prod) {
           <div class="qty-stepper">
             <button type="button" aria-label="Giảm số lượng" onclick="changeModalQty(-1)" ${modalQty <= 1 ? 'disabled' : ''}>−</button>
             <span id="modalQtyDisplay">${modalQty}</span>
-            <button type="button" aria-label="Tăng số lượng" onclick="changeModalQty(1)" ${modalQty >= 50 ? 'disabled' : ''}>+</button>
+            <button type="button" aria-label="Tăng số lượng" onclick="changeModalQty(1)">+</button>
           </div>
         </div>
 
@@ -1328,13 +1328,13 @@ function setupGallerySwipe(totalCount, initialIndex) {
 
 let modalQty = 1;
 function changeModalQty(delta) {
-  modalQty = Math.min(50, Math.max(1, modalQty + delta));
+  modalQty = Math.max(1, modalQty + delta);
   const el = document.getElementById('modalQtyDisplay');
   if (el) el.innerText = modalQty;
   const buttons = el?.parentElement?.querySelectorAll('button');
   if (buttons?.length === 2) {
     buttons[0].disabled = modalQty <= 1;
-    buttons[1].disabled = modalQty >= 50;
+    buttons[1].disabled = false;
   }
 }
 
@@ -1506,7 +1506,7 @@ function addLineToCart(line) {
   BesiPixel.track('AddToCart', { id: line.id, name: line.name, price: line.price * line.quantity });
   const existing = state.cart.find(i => i.key === line.key);
   if (existing) {
-    existing.quantity = Math.min(50, existing.quantity + line.quantity);
+    existing.quantity = existing.quantity + line.quantity;
     existing.price = line.price;
     existing.original_price = line.original_price || 0;
   } else {
@@ -1594,7 +1594,7 @@ function removeCartLine(key) {
 function updateCartQty(key, delta) {
   const item = state.cart.find(i => i.key === key);
   if (!item) return;
-  item.quantity = Math.min(50, item.quantity + delta);
+  item.quantity = item.quantity + delta;
   if (item.quantity <= 0) state.cart = state.cart.filter(i => i.key !== key);
   updateCartUI();
 }
@@ -1660,7 +1660,7 @@ function updateCartUI() {
           <div class="qty-stepper cart-qty">
             <button type="button" aria-label="Giảm" onclick="updateCartQty('${item.key}', -1)">−</button>
             <span>${item.quantity}</span>
-            <button type="button" aria-label="Tăng" onclick="updateCartQty('${item.key}', 1)" ${item.quantity >= 50 ? 'disabled' : ''}>+</button>
+            <button type="button" aria-label="Tăng" onclick="updateCartQty('${item.key}', 1)">+</button>
           </div>
           <span class="cart-line-total">${formatPrice(item.price * item.quantity)}</span>
         </div>
