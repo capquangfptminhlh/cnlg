@@ -280,3 +280,19 @@ test('Bảo hành chuẩn xác từ DropBuy: ngày (D), tuần (W), tháng (M), 
   assert.equal(formatWarranty(null, null), 'Không bảo hành');
   assert.equal(formatWarranty('N', 0), 'Không bảo hành');
 });
+
+test('Zalo Bot: tự động tách tin nhắn đơn hàng > 2000 ký tự để không bị lỗi quá độ dài', () => {
+  const { splitZaloText } = require('../services/notify');
+  const shortChunks = splitZaloText('<b>#HM001</b> – 100.000 đ');
+  assert.equal(shortChunks.length, 1);
+  assert.equal(shortChunks[0], '#HM001 – 100.000 đ');
+
+  const lines = Array.from({ length: 40 }, (_, i) => `• Sản phẩm test số ${i + 1} – dây cáp sạc nhanh PD 65W × 2 (${(50000 + i * 1000).toLocaleString('vi-VN')} đ)\n  🔗 Web: https://besi.com.vn/sp/${10000 + i}`);
+  const bigMsg = `🛒 <b>Đơn hàng mới</b>\n<b>#HM35ITEMS</b>\n${lines.join('\n')}`;
+  assert.ok(bigMsg.length > 4000);
+  const chunks = splitZaloText(bigMsg);
+  assert.ok(chunks.length >= 2);
+  for (const ch of chunks) assert.ok(ch.length <= 1900, `chunk too long: ${ch.length}`);
+  assert.match(chunks[0], /^\(Phần 1\//);
+  assert.ok(chunks.join('\n').includes('Sản phẩm test số 40'));
+});

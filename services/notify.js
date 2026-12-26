@@ -59,19 +59,52 @@ function htmlToPlainText(html) {
     .replace(/&gt;/g, '>');
 }
 
+const ZALO_MAX_TEXT = 1900;
+
+function splitZaloText(text, maxLen = ZALO_MAX_TEXT) {
+  const plain = htmlToPlainText(text).trim();
+  if (!plain) return [];
+  if (plain.length <= maxLen) return [plain];
+  const innerMax = Math.max(200, maxLen - 24);
+  const raw = [];
+  let cur = '';
+  for (const line of plain.split('\n')) {
+    if (line.length > innerMax) {
+      if (cur) { raw.push(cur); cur = ''; }
+      for (let i = 0; i < line.length; i += innerMax) raw.push(line.slice(i, i + innerMax));
+      continue;
+    }
+    const next = cur ? `${cur}\n${line}` : line;
+    if (next.length > innerMax) {
+      raw.push(cur);
+      cur = line;
+    } else {
+      cur = next;
+    }
+  }
+  if (cur) raw.push(cur);
+  if (raw.length <= 1) return raw;
+  return raw.map((part, idx) => `(Phần ${idx + 1}/${raw.length})\n${part}`);
+}
+
 async function sendZaloToChat(chatId, text) {
   const token = process.env.ZALO_BOT_TOKEN;
   if (!token || !chatId) return false;
+  const chunks = splitZaloText(text);
+  if (!chunks.length) return false;
   try {
-    const res = await fetch(`https://bot-api.zaloplatforms.com/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ chat_id: String(chatId), text: htmlToPlainText(text) })
-    });
-    const json = await res.json().catch(() => null);
-    if (!res.ok || (json && json.ok === false)) {
-      console.warn('[Notify] Zalo Bot HTTP', res.status, json?.description || '');
-      return false;
+    for (let i = 0; i < chunks.length; i++) {
+      if (i > 0) await new Promise(r => setTimeout(r, 150));
+      const res = await fetch(`https://bot-api.zaloplatforms.com/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ chat_id: String(chatId), text: chunks[i] })
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || (json && json.ok === false)) {
+        console.warn('[Notify] Zalo Bot HTTP', res.status, json?.description || '');
+        return i > 0;
+      }
     }
     return true;
   } catch (e) {
@@ -345,4 +378,4 @@ const notify = {
   readZaloChatIds
 };
 
-module.exports = { sendTelegram, sendZalo, notify };
+module.exports = { sendTelegram, sendZalo, splitZaloText, notify };
