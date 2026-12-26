@@ -94,4 +94,8 @@ test('backend rejects unsupported payment methods and gives actionable COD advic
  assert.match(server,/const msg = payOpts\.bank\.enabled/);
  assert.match(server,/giảm giá trị đơn hoặc liên hệ cửa hàng/);
  assert.match(server,/if \(paymentMethod === 'COD' && total_amount > payOpts\.cod\.maxTotal\)/);
+ assert.match(server,/const PAYMENT_DEFAULTS = \{ cod: \{ enabled: true, maxTotal: 20000000/);
+ assert.match(read('public/app.js'),/let payOptions = \{ cod: \{ enabled: true, maxTotal: 20000000 \}/);
+ assert.equal(guard.evaluate({cod:{enabled:true,maxTotal:20000000},bank:{enabled:false}},'COD',20000000).allowed,true);
+ assert.equal(guard.evaluate({cod:{enabled:true,maxTotal:20000000},bank:{enabled:false}},'COD',20000001).allowed,false);
 });

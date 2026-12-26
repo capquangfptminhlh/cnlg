@@ -1129,7 +1129,7 @@ function redactConfig(cfg) {
 }
 
 /** Hình thức thanh toán khách được chọn. COD: chuyển trước cọc (mặc định 5%), shipper thu phần còn lại. BANK: chuyển khoản 100%. */
-const PAYMENT_DEFAULTS = { cod: { enabled: true, maxTotal: 5000000, depositPercent: payments.COD_DEPOSIT_PERCENT }, bank: { enabled: true } };
+const PAYMENT_DEFAULTS = { cod: { enabled: true, maxTotal: 20000000, depositPercent: payments.COD_DEPOSIT_PERCENT }, bank: { enabled: true } };
 function bankReady(cfg) {
   const b = cfg.bank || {};
   return /^\d{6}$/.test(String(b.bankId || '')) && /^\d{4,20}$/.test(String(b.accountNo || '')) && !!b.accountName;

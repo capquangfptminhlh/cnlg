@@ -1700,7 +1700,7 @@ function showEta(q) {
 const PROVINCE_KEY = 'hm_province';
 const wardSelect = document.getElementById('custWard');
 const submitOrderBtn = document.getElementById('submitOrderBtn');
-let payOptions = { cod: { enabled: true, maxTotal: 5000000 }, bank: { enabled: false } };
+let payOptions = { cod: { enabled: true, maxTotal: 20000000 }, bank: { enabled: false } };
 let payOptionsLoaded = false;
 let checkoutEstimatedTotal = 0;
 let checkoutEstimatedShipping = 0;
