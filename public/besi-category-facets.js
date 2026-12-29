@@ -123,6 +123,12 @@
     }
     body.append(create('strong','besi-spec-product-price',
       money(p.matched_variant?.price??p.price)));
+    if(p.is_mall||p.has_vat){
+      const tags=create('div','card-vat-note besi-spec-tags');
+      if(p.is_mall)tags.append(create('span','mall-mini-pill','Shop Mall'));
+      if(p.has_vat)tags.append(create('span','vat-pill','Có thể xuất VAT'));
+      body.append(tags);
+    }
     {
       // chỉ số thật: chưa có đánh giá / lượt bán thì không hiện
       const sold=Math.max(0,Math.floor(Number(p.sold_count)||0));

@@ -242,3 +242,27 @@ test('BESI conversion-first hero uses real public products, source-safe images a
   assert.equal((css.match(/\{/g)||[]).length,(css.match(/\}/g)||[]).length);
   assert.doesNotMatch(css,/dropbuy|cnlg|techmall|supplier_cost|source_url/i);
 });
+
+test('Storefront renders Shop Mall tag, VAT capability note, and Có xuất VAT filter cleanly',()=>{
+  const html=read('public/index.html');
+  const appJs=read('public/app.js');
+  const fsJs=read('public/flash-sale.js');
+  const homeJs=read('public/marketplace-home.js');
+  const convJs=read('public/besi-conversion.js');
+  const cleanCss=read('public/besi-clean.css');
+
+  assert.match(html,/id="vatFilterPill"/);
+  assert.match(html,/data-store-action="filter-vat"/);
+  assert.match(appJs,/Shop Mall/);
+  assert.match(appJs,/Có thể xuất VAT/);
+  assert.match(appJs,/vatFilterPill/);
+  assert.match(appJs,/state\.vatOnly/);
+  assert.match(fsJs,/Shop Mall/);
+  assert.match(fsJs,/Có thể xuất VAT/);
+  assert.match(homeJs,/Shop Mall/);
+  assert.match(homeJs,/Có thể xuất VAT/);
+  assert.match(homeJs,/case 'filter-vat'/);
+  assert.match(convJs,/besi-pick-mall/);
+  assert.match(convJs,/besi-pick-vat/);
+  assert.equal((cleanCss.match(/\{/g)||[]).length,(cleanCss.match(/\}/g)||[]).length);
+});

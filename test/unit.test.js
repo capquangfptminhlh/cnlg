@@ -296,3 +296,22 @@ test('Zalo Bot: tự động tách tin nhắn đơn hàng > 2000 ký tự để 
   assert.match(chunks[0], /^\(Phần 1\//);
   assert.ok(chunks.join('\n').includes('Sản phẩm test số 40'));
 });
+
+test('DropBuy mapItem & server xuất is_mall và has_vat chính xác', () => {
+  const scraper = require('../services/dropbuyScraper');
+  const pricing = require('../services/pricing');
+  const ctx = { rules: pricing.normalizeRules({ markupPercent: 20, base: 'wholesale', roundTo: 1000, minProfit: 0 }), rootMap: new Map() };
+  const pVat = scraper.mapItem({ product_id: 901, unique_id: 'u901', product_name: 'Cáp sạc Anker', slug: 'cap', price_public: 100000, shop_is_mall: true, vat_include: 'T' }, { ctx });
+  const pNoVat = scraper.mapItem({ product_id: 902, unique_id: 'u902', product_name: 'Ốp thường', slug: 'op', price_public: 50000, shop_is_mall: false, vat_include: 'F' }, { ctx });
+  assert.equal(pVat.is_mall, true);
+  assert.equal(pVat.has_vat, true);
+  assert.equal(pNoVat.is_mall, false);
+  assert.equal(pNoVat.has_vat, false);
+
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const srv = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(srv, /has_vat:\s*!!p\.has_vat/);
+  assert.match(srv, /is_mall:\s*!!p\.is_mall/);
+  assert.match(srv, /if \(vatOnly\) products = products\.filter\(p => !!p\.has_vat\)/);
+});

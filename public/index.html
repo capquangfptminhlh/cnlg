@@ -170,6 +170,7 @@
       <button type="button" class="bfs-pill is-bestseller" data-store-action="sort-sold"><i class="fa-solid fa-fire"></i> Bán chạy nhất</button>
       <button type="button" class="bfs-pill is-deal" data-store-action="sort-discount"><i class="fa-solid fa-percent"></i> Giảm sâu nhất</button>
       <button type="button" class="bfs-pill is-under99" data-store-action="under99"><i class="fa-solid fa-fire-flame-curved"></i> Dễ chốt dưới 99K</button>
+      <button type="button" class="bfs-pill is-vat" data-store-action="filter-vat"><i class="fa-solid fa-file-invoice"></i> Có thể xuất VAT</button>
       <button type="button" class="bfs-pill" data-store-action="sort-low"><i class="fa-solid fa-arrow-down-short-wide"></i> Giá thấp trước</button>
       <button type="button" class="bfs-pill is-shuffle" id="funnelShuffleBtn"><i class="fa-solid fa-shuffle"></i> Đổi lô hàng mới</button>
     </div>
@@ -241,6 +242,7 @@
           <button class="price-pill" data-min="500000" data-max="1000000">500K - 1TR</button>
           <button class="price-pill" data-min="1000000" data-max="2000000">1TR - 2TR</button>
           <button class="price-pill" data-min="2000000" data-max="">&gt; 2TR</button>
+          <button type="button" class="price-pill pill-vat" id="vatFilterPill" data-vat="1" aria-pressed="false" title="Chỉ xem sản phẩm có thể xuất hoá đơn VAT"><i class="fa-solid fa-file-invoice"></i> Có xuất VAT</button>
         </div>
 
         <!-- Sort dropdown -->
@@ -650,7 +652,7 @@
 
         <div class="form-field">
           <label>Ghi chú đơn hàng (nếu có)</label>
-          <input type="text" id="custNote" maxlength="300" placeholder="Ví dụ: Giao giờ hành chính, gọi trước khi giao">
+          <input type="text" id="custNote" maxlength="300" placeholder="Ví dụ: Giao giờ hành chính, hoặc Tên công ty + MST nếu cần xuất VAT">
         </div>
 
         <div class="form-field" id="payMethodField">

@@ -415,3 +415,18 @@ body.is-category-view #storeVoucherShelf { display: none !important; }
 
 /* Không có thương hiệu nào trong catalog (máy chủ gắn body.no-brands): ẩn thanh thương hiệu từ HTML → không nhảy trang */
 body.no-brands #brandBar { display: none !important; }
+.card-tag-group { position: absolute; top: 8px; left: 8px; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px; max-width: calc(100% - 48px); }
+.card-tag-group .card-tag { position: static !important; top: auto !important; left: auto !important; }
+.card-tag.tag-mall { background: linear-gradient(135deg, #b91c1c, #dc2626) !important; color: #fff !important; border: none !important; font-weight: 800; box-shadow: 0 2px 6px rgba(185, 28, 28, .28); }
+.card-vat-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+.vat-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 999px; padding: 1px 7px; line-height: 1.45; }
+.vat-pill i { font-size: 10px; color: #059669; }
+.mall-mini-pill { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 800; color: #fff; background: #dc2626; border-radius: 999px; padding: 1px 7px; line-height: 1.45; }
+.detail-mall-pill { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; background: #dc2626; color: #fff; }
+.detail-vat-pill { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+.pill-vat.active, .bfs-pill.is-vat:hover, .bfs-pill.is-vat.active { background: #059669 !important; color: #fff !important; border-color: #059669 !important; }
+.bfs-pill.is-vat { background: #ecfdf5; color: #047857; border-color: #a7f3d0; font-weight: 700; }
+.besi-pick-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.besi-pick-mall { font-size: 10px; font-weight: 800; color: #fff; background: #dc2626; border-radius: 999px; padding: 1px 6px; }
+.besi-pick-vat { font-size: 10px; font-weight: 700; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 999px; padding: 1px 6px; }
+.besi-spec-tags { margin-top: 4px; margin-bottom: 2px; }

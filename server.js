@@ -916,6 +916,8 @@ function publicProduct(p) {
     ...rest,
     stock: stockVal,
     stock_qty: stockVal,
+    is_mall: !!p.is_mall,
+    has_vat: !!p.has_vat,
     sold_count: sp.sold,
     rating_avg: sp.avg,
     rating_count: sp.count,
@@ -1529,9 +1531,11 @@ app.get('/api/products/discover',rateLimit('besi-discover-search',60e3,70),(req,
 
 app.get('/api/products', (req, res) => {
   try {
-    const { category, search, brand, page = 1, limit = 24, sort = 'default', minPrice, maxPrice, inStock, flashSale, seed: rawSeed } = req.query;
+    const { category, search, brand, page = 1, limit = 24, sort = 'default', minPrice, maxPrice, inStock, flashSale, vat, hasVat, has_vat, mall, isMall, is_mall, seed: rawSeed } = req.query;
     ensureCatalogCaches();
     const eff = customerPricing.effectivePrice(req.priceTier, customerPriceRules());
+    const vatOnly = vat === '1' || vat === 'true' || hasVat === '1' || hasVat === 'true' || has_vat === '1' || has_vat === 'true';
+    const mallOnly = mall === '1' || mall === 'true' || isMall === '1' || isMall === 'true' || is_mall === '1' || is_mall === 'true';
 
     const isDefaultBrowse = (!category || category === 'all') &&
       !search &&
@@ -1539,6 +1543,8 @@ app.get('/api/products', (req, res) => {
       !minPrice &&
       !maxPrice &&
       !flashSale &&
+      !vatOnly &&
+      !mallOnly &&
       sort === 'default';
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -1612,6 +1618,8 @@ app.get('/api/products', (req, res) => {
       }
       if (inStock === '1') products = products.filter(p => p.in_stock !== false);
       if (flashSale === '1') products = products.filter(p => p.is_flash_sale && p.in_stock !== false);
+      if (vatOnly) products = products.filter(p => !!p.has_vat);
+      if (mallOnly) products = products.filter(p => !!p.is_mall);
 
       const validDisc = p => {
         if (!p.original_price || p.original_price <= eff(p)) return 0;
@@ -1867,6 +1875,8 @@ async function buildProductDetail(id) {
     merged.sold_count = sp.sold;
     merged.rating_avg = sp.avg;
     merged.rating_count = sp.count;
+    merged.is_mall = !!freshProduct.is_mall;
+    merged.has_vat = !!freshProduct.has_vat;
     delete merged.shop_name;
     delete merged.fs_program_code;
     delete merged.removed_from_dropbuy;

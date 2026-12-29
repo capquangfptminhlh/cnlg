@@ -130,7 +130,7 @@ async function fetchAllSearchItems(config = getConfig(), { maxPages = 200, pageS
         const res = await fetch(DROPBUY_API_SEARCH, {
           method: 'POST',
           headers: dropbuyHeaders(config),
-          body: JSON.stringify({ page_num: pageNum, page_size: pageSize, in_stock_mode: 'ALL' })
+          body: JSON.stringify({ page_num: pageNum, page_size: pageSize })
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
@@ -276,6 +276,7 @@ function mapItem(item, { ctx = getPricingContext(), priceMap, previous, keepWhol
     warranty_duration: Number(item.warranty_duration) || 0,
     warranty: formatWarranty(item.warranty_type, item.warranty_duration),
     is_mall: !!item.shop_is_mall,
+    has_vat: 'vat_include' in item ? (item.vat_include === 'T' || item.vat_include === true) : !!previous?.has_vat,
     shop_name: item.shop_name || null,
     shop_id: item.shop_id ?? null,
     depot_code: item.current_depot_code || null, // kho giao hàng: mỗi kho = 1 kiện / 1 phí ship riêng

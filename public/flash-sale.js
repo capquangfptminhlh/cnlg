@@ -71,7 +71,7 @@
       <button type="button" class="fs-media" data-shop-product="${id}" aria-label="Xem ${escHtml(p.name)}">
         <img loading="lazy" src="${escHtml(p.image || fallbackSvg)}" alt="${escHtml(p.name)}">
       </button>
-      <span class="card-tag tag-flash"><i class="fa-solid fa-bolt"></i> GIÁ SỈ</span>
+      ${p.is_mall ? `<div class="card-tag-group"><span class="card-tag tag-mall"><i class="fa-solid fa-crown"></i> Shop Mall</span><span class="card-tag tag-flash"><i class="fa-solid fa-bolt"></i> GIÁ SỈ</span></div>` : `<span class="card-tag tag-flash"><i class="fa-solid fa-bolt"></i> GIÁ SỈ</span>`}
       ${discount >= 10 ? `<span class="card-corner-off"><b>-${discount}%</b><small>GIẢM</small></span>` : ''}
       <button type="button" class="card-heart" data-favorite-id="${id}" aria-pressed="false" aria-label="Lưu sản phẩm"><i class="fa-regular fa-heart"></i></button>
       <div class="fs-body">
@@ -84,6 +84,7 @@
           ? `<span class="si-save-chip"><i class="fa-solid fa-fire-flame-curved"></i> Rẻ hơn ${fmtCompact(savedAmt)}</span>`
           : `<span class="si-save-chip is-base"><i class="fa-solid fa-check-double"></i> Lẻ = Giá sỉ</span>`}
         <div class="fs-warranty-line"><i class="fa-solid fa-shield-halved"></i> ${escHtml(warrantyText)}</div>
+        ${p.has_vat ? `<div class="card-vat-note"><span class="vat-pill" title="Sản phẩm hỗ trợ xuất hoá đơn GTGT (VAT)"><i class="fa-solid fa-file-invoice"></i> Có thể xuất VAT</span></div>` : ''}
         ${(() => {
           // chỉ số thật: chưa có đánh giá / lượt bán thì không hiện
           const soldQty = Math.max(0, Math.floor(Number(p.sold_count) || 0));

@@ -60,7 +60,16 @@
     const soldLabel = sold < 1000 ? `Đã bán ${sold}` : `Đã bán ${String(Math.floor(sold / 100) / 10).replace('.', ',').replace(/,0$/, '')}k`;
     if (rc) priceRow.append(textEl('span', 'besi-pick-rating', `★ ${avg.toFixed(1).replace('.', ',')}`));
     if (sold) priceRow.append(textEl('span', 'besi-pick-sold', soldLabel));
-    summary.append(title,priceRow);preview.append(img,summary);
+    if (item.is_mall || item.has_vat) {
+      const tags = document.createElement('span');
+      tags.className = 'besi-pick-tags';
+      if (item.is_mall) tags.append(textEl('span', 'besi-pick-mall', 'Shop Mall'));
+      if (item.has_vat) tags.append(textEl('span', 'besi-pick-vat', 'Xuất VAT'));
+      summary.append(title, priceRow, tags);
+    } else {
+      summary.append(title, priceRow);
+    }
+    preview.append(img,summary);
     const buy=document.createElement('button');
     buy.type='button';buy.className='besi-pick-buy';
     buy.dataset.shopBuy=String(id);

@@ -12,6 +12,7 @@ const state = {
   minPrice: '',
   maxPrice: '',
   flashSaleOnly: false,
+  vatOnly: false,
   homeSeed: Math.floor(Math.random() * 1e9) + 1,
   cart: [],
   activeOrder: null,
@@ -65,7 +66,8 @@ const searchBtn = document.getElementById('searchBtn');
 const searchClearBtn = document.getElementById('searchClearBtn');
 const searchDropdown = document.getElementById('searchDropdown');
 const sortSelect = document.getElementById('sortSelect');
-const pricePills = document.querySelectorAll('.price-pill');
+const pricePills = document.querySelectorAll('.price-pill:not([data-vat])');
+const vatFilterPill = document.getElementById('vatFilterPill');
 const shareFilterBtn = document.getElementById('shareFilterBtn');
 
 // Cart & Drawer DOM
@@ -176,12 +178,14 @@ async function fetchProducts(append = false) {
     });
 
     if (state.flashSaleOnly) params.set('flashSale', '1');
+    if (state.vatOnly) params.set('vat', '1');
     const isDefaultHomeQuery = state.currentCategory === 'all' &&
       !state.searchQuery &&
       state.currentBrand === 'all' &&
       !state.minPrice &&
       !state.maxPrice &&
       !state.flashSaleOnly &&
+      !state.vatOnly &&
       state.sort === 'default';
     if (isDefaultHomeQuery && state.homeSeed) params.set('seed', state.homeSeed);
     const res = await fetch(`/api/products?${params.toString()}`);
@@ -198,7 +202,7 @@ async function fetchProducts(append = false) {
       window.dispatchEvent(new CustomEvent('storefront:products', { detail: { products: state.products } }));
       renderPagination(json.page, json.totalPages);
       catalogCount.innerText = `Đang hiển thị ${state.products.length} / tổng ${json.total.toLocaleString('vi-VN')} SP`;
-      if (heroTotalProd && state.currentCategory === 'all' && !state.searchQuery && !state.minPrice && !state.maxPrice && !state.flashSaleOnly) {
+      if (heroTotalProd && state.currentCategory === 'all' && !state.searchQuery && !state.minPrice && !state.maxPrice && !state.flashSaleOnly && !state.vatOnly) {
         heroTotalProd.innerText = json.total.toLocaleString('vi-VN');
       }
 
@@ -490,6 +494,8 @@ function applyInterestToMainGrid(topic) {
     state.currentCategory = 'all';
     state.currentBrand = 'all';
     state.flashSaleOnly = false;
+    state.vatOnly = false;
+    if (vatFilterPill) { vatFilterPill.classList.remove('active'); vatFilterPill.setAttribute('aria-pressed', 'false'); }
     state.currentPage = 1;
     if (typeof catalogTitle !== 'undefined' && catalogTitle) {
       catalogTitle.innerText = `🎯 Gợi ý chuẩn gu: Chỉ toàn "${topic.label}"`;
@@ -710,8 +716,11 @@ window.addEventListener('storefront:tier', () => { if (state.products.length) re
 
 function productBadges(p) {
   if (p.in_stock === false) return `<span class="card-tag tag-out">Hết hàng</span>`;
+  if (p.is_mall && p.is_flash_sale) {
+    return `<div class="card-tag-group"><span class="card-tag tag-mall"><i class="fa-solid fa-crown"></i> Shop Mall</span><span class="card-tag tag-flash"><i class="fa-solid fa-bolt"></i> FLASH SALE</span></div>`;
+  }
   if (p.is_flash_sale) return `<span class="card-tag tag-flash"><i class="fa-solid fa-bolt"></i> FLASH SALE</span>`;
-  if (p.is_mall) return `<span class="card-tag tag-mall"><i class="fa-solid fa-circle-check"></i> Chính hãng</span>`;
+  if (p.is_mall) return `<span class="card-tag tag-mall"><i class="fa-solid fa-crown"></i> Shop Mall</span>`;
   return isWholesaleView() ? `<span class="card-tag tag-si"><i class="fa-solid fa-tag"></i> GIÁ SỈ KHO</span>` : '';
 }
 
@@ -786,6 +795,7 @@ function productCardHtml(p) {
           <span title="${esc(p.warranty || 'Không bảo hành')}">${esc(shortWarranty(p.warranty))}</span>
           ${cardStockText(p)}
         </div>
+        ${p.has_vat ? `<div class="card-vat-note"><span class="vat-pill" title="Sản phẩm hỗ trợ xuất hoá đơn GTGT (VAT)"><i class="fa-solid fa-file-invoice"></i> Có thể xuất VAT</span></div>` : ''}
         ${socialProofHtml(sp)}
 
         <div class="card-actions-row">
@@ -1046,7 +1056,7 @@ function renderDetailModal(prod) {
       <div class="detail-info">
         <div class="detail-head-row">
           <div class="detail-brand-badge">
-            ${prod.brand ? `<i class="fa-solid fa-gem"></i> Thương hiệu: <strong>${esc(prod.brand.toLowerCase() === 'ulanzi' ? 'Ulanzi' : prod.brand)}</strong>` : `<i class="fa-solid fa-store"></i> ${esc(STORE_BRAND)}`}${prod.is_mall ? ' · Sản phẩm Mall' : ''}
+            ${prod.brand ? `<i class="fa-solid fa-gem"></i> Thương hiệu: <strong>${esc(prod.brand.toLowerCase() === 'ulanzi' ? 'Ulanzi' : prod.brand)}</strong>` : `<i class="fa-solid fa-store"></i> ${esc(STORE_BRAND)}`}${prod.is_mall ? ' <span class="detail-mall-pill"><i class="fa-solid fa-crown"></i> Shop Mall</span>' : ''}${prod.has_vat ? ' <span class="detail-vat-pill"><i class="fa-solid fa-file-invoice"></i> Có thể xuất VAT</span>' : ''}
           </div>
           <button type="button" class="detail-copy-link" onclick="copyProductLink()"><i class="fa-solid fa-link"></i> Sao chép link</button>
         </div>
@@ -1084,6 +1094,7 @@ function renderDetailModal(prod) {
           return `<div class="detail-social" id="detailSocial"><div class="ds-line">${parts.join('<span class="ds-dot">·</span>')}</div></div>`;
         })()}
         <ul class="detail-trust" aria-label="Cam kết khi mua">
+          ${prod.has_vat ? `<li><i class="fa-solid fa-file-invoice" aria-hidden="true"></i><span><b>Có thể xuất hóa đơn VAT</b> (ghi chú MST khi đặt đơn)</span></li>` : ''}
           <li><i class="fa-solid fa-box-open" aria-hidden="true"></i><span><b>Đồng kiểm 100%</b> đúng mẫu mới trả tiền</span></li>
           <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><span><b>Hoàn cọc 100%</b> nếu hết hàng hoặc giao sai</span></li>
           <li><i class="fa-solid fa-rotate-left" aria-hidden="true"></i><span><b>Đổi trả 7 ngày</b> · ${esc(/^Không/i.test(activeWarranty) ? 'Shop chịu phí ship lỗi' : activeWarranty)}</span></li>
@@ -2717,13 +2728,27 @@ pricePills.forEach(pill => {
     state.maxPrice = pill.getAttribute('data-max') || '';
     state.flashSaleOnly = pill.getAttribute('data-flash') === '1';
     if (state.currentCategory === 'all' && !state.searchQuery) {
-      catalogTitle.innerText = state.flashSaleOnly ? '⚡ Đang Flash Sale Giá Sỉ' : (state.maxPrice === '99000' ? '🔥 Xả Kho Đồng Giá Dưới 99K' : 'Bảng Giá Sỉ Toàn Kho');
+      catalogTitle.innerText = state.flashSaleOnly ? '⚡ Đang Flash Sale Giá Sỉ' : (state.maxPrice === '99000' ? '🔥 Xả Kho Đồng Giá Dưới 99K' : (state.vatOnly ? '🧾 Sản phẩm có thể xuất VAT' : 'Bảng Giá Sỉ Toàn Kho'));
     }
     state.currentPage = 1;
     syncFilterUrl({ push: true });
     fetchProducts();
   });
 });
+
+if (vatFilterPill) {
+  vatFilterPill.addEventListener('click', () => {
+    state.vatOnly = !state.vatOnly;
+    vatFilterPill.classList.toggle('active', state.vatOnly);
+    vatFilterPill.setAttribute('aria-pressed', state.vatOnly ? 'true' : 'false');
+    if (state.currentCategory === 'all' && !state.searchQuery && !state.flashSaleOnly && !state.maxPrice) {
+      catalogTitle.innerText = state.vatOnly ? '🧾 Sản phẩm có thể xuất VAT' : 'Bảng Giá Sỉ Toàn Kho';
+    }
+    state.currentPage = 1;
+    syncFilterUrl({ push: true });
+    fetchProducts();
+  });
+}
 
 // --- URL Synchronization & Shareable Filter Links ---
 function slugifyQuery(s) {
@@ -2757,6 +2782,7 @@ function buildFilterUrl() {
   if (state.minPrice) sp.set('min', state.minPrice);
   if (state.maxPrice) sp.set('max', state.maxPrice);
   if (state.flashSaleOnly) sp.set('flash', '1');
+  if (state.vatOnly) sp.set('vat', '1');
   if (state.sort && state.sort !== 'default') sp.set('sort', state.sort);
   const qs = sp.toString();
   return '/' + parts.join('/') + (qs ? `?${qs}` : '');
@@ -2778,6 +2804,7 @@ function parseFilterLocation() {
     min: (sp.get('min') || sp.get('minPrice') || '').trim(),
     max: (sp.get('max') || sp.get('maxPrice') || '').trim(),
     flash: sp.get('flash') === '1' || sp.get('flashSale') === '1',
+    vat: sp.get('vat') === '1' || sp.get('has_vat') === '1' || sp.get('hasVat') === '1',
     sort: (sp.get('sort') || 'default').trim()
   };
 }
@@ -2839,7 +2866,7 @@ window.syncFilterUrl = syncFilterUrl;
 function updateShareButton() {
   const btn = document.getElementById('shareFilterBtn');
   if (!btn) return;
-  const hasFilter = Boolean(state.searchQuery || (state.currentBrand && state.currentBrand !== 'all') || (state.currentCategory && state.currentCategory !== 'all') || state.minPrice || state.maxPrice || state.flashSaleOnly);
+  const hasFilter = Boolean(state.searchQuery || (state.currentBrand && state.currentBrand !== 'all') || (state.currentCategory && state.currentCategory !== 'all') || state.minPrice || state.maxPrice || state.flashSaleOnly || state.vatOnly);
   btn.classList.toggle('is-highlighted', hasFilter);
   if (state.searchQuery) {
     btn.setAttribute('title', `Sao chép link tìm kiếm "${state.searchQuery}" để gửi cho khách`);
@@ -2900,7 +2927,7 @@ if (shareFilterBtn) {
 }
 
 function applyFilterFromUrl({ initial = false, fetch = true, scroll = false } = {}) {
-  const { q, brand, category: catRaw, min, max, flash, sort } = parseFilterLocation();
+  const { q, brand, category: catRaw, min, max, flash, vat, sort } = parseFilterLocation();
   const catMatch = String(catRaw).match(/^(\d+)/);
   const catId = catMatch ? catMatch[1] : (catRaw === 'all' ? 'all' : catRaw);
 
@@ -2910,8 +2937,13 @@ function applyFilterFromUrl({ initial = false, fetch = true, scroll = false } = 
   state.minPrice = min;
   state.maxPrice = max;
   state.flashSaleOnly = flash;
+  state.vatOnly = Boolean(vat);
   state.sort = sort;
   state.currentPage = 1;
+  if (typeof vatFilterPill !== 'undefined' && vatFilterPill) {
+    vatFilterPill.classList.toggle('active', state.vatOnly);
+    vatFilterPill.setAttribute('aria-pressed', state.vatOnly ? 'true' : 'false');
+  }
 
   if (typeof searchInput !== 'undefined' && searchInput) {
     searchInput.value = q;
@@ -2965,6 +2997,8 @@ function applyFilterFromUrl({ initial = false, fetch = true, scroll = false } = 
     } else if (state.currentCategory && state.currentCategory !== 'all') {
       const catObj = Array.isArray(state.categories) ? state.categories.find(c => String(c.id) === String(state.currentCategory)) : null;
       catalogTitle.innerText = catObj ? catObj.name : 'Tất Cả Sản Phẩm';
+    } else if (state.vatOnly) {
+      catalogTitle.innerText = '🧾 Sản phẩm có thể xuất VAT';
     } else {
       catalogTitle.innerText = 'Sản phẩm dành cho bạn';
     }
@@ -2974,7 +3008,7 @@ function applyFilterFromUrl({ initial = false, fetch = true, scroll = false } = 
     fetchProducts();
   }
   if (scroll) {
-    const hasFilter = Boolean(q || brand !== 'all' || catId !== 'all' || min || max || flash || sort !== 'default');
+    const hasFilter = Boolean(q || brand !== 'all' || catId !== 'all' || min || max || flash || vat || sort !== 'default');
     if (hasFilter) {
       setTimeout(() => {
         const catalogEl = document.getElementById('catalog');

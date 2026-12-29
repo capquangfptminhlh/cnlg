@@ -67,9 +67,10 @@
     const discount = Number(p.discount_percent);
     const hasOff = Number.isFinite(discount) && discount > 0 && showOld;
     const discountBadge = soldOut ? '<span class="card-tag tag-out">Hết hàng</span>'
+      : (p.is_mall && p.is_flash_sale) ? '<div class="card-tag-group"><span class="card-tag tag-mall"><i class="fa-solid fa-crown"></i> Shop Mall</span><span class="card-tag tag-flash"><i class="fa-solid fa-bolt"></i> FLASH SALE</span></div>'
       : p.is_flash_sale ? '<span class="card-tag tag-flash"><i class="fa-solid fa-bolt"></i> FLASH SALE</span>'
+      : p.is_mall ? '<span class="card-tag tag-mall"><i class="fa-solid fa-crown"></i> Shop Mall</span>'
       : hasOff && discount >= 35 ? '<span class="card-tag tag-deal"><i class="fa-solid fa-fire"></i> GIÁ SỈ -' + Math.round(discount) + '%</span>'
-      : p.is_mall ? '<span class="card-tag tag-mall"><i class="fa-solid fa-circle-check"></i> Chính hãng</span>'
       : '<span class="card-tag tag-si"><i class="fa-solid fa-tag"></i> GIÁ SỈ KHO</span>';
     const cornerOff = !soldOut && hasOff && discount >= 20
       ? '<span class="card-corner-off"><b>-' + Math.round(discount) + '%</b><small>GIẢM</small></span>'
@@ -97,6 +98,7 @@
       (showOld ? '<span class="price-old-row"><span class="featured-old">' + formatVND(oldPrice) + '</span>' + (hasOff ? '<span class="price-off">-' + Math.round(discount) + '%</span>' : '') + '</span>' : '') +
       saveChip +
       '<div class="fs-warranty-line"><i class="fa-solid fa-shield-halved"></i> ' + escapeHTML(p.warranty || 'Không bảo hành') + '</div>' +
+      (p.has_vat ? '<div class="card-vat-note"><span class="vat-pill" title="Sản phẩm hỗ trợ xuất hoá đơn GTGT (VAT)"><i class="fa-solid fa-file-invoice"></i> Có thể xuất VAT</span></div>' : '') +
       (function () {
         // chỉ số thật: chưa có đánh giá / lượt bán thì không hiện
         var s = Math.max(0, Math.floor(Number(p.sold_count) || 0));
@@ -193,6 +195,13 @@
         const input = document.getElementById('searchInput');
         input?.scrollIntoView({behavior:'smooth',block:'center'});
         input?.focus({preventScroll:true});
+        break;
+      }
+      case 'filter-vat': {
+        resetToAllIfNeeded();
+        const vatBtn = document.getElementById('vatFilterPill');
+        if (vatBtn && !vatBtn.classList.contains('active')) vatBtn.click();
+        jumpToCatalog();
         break;
       }
       case 'flash-sale':
