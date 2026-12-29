@@ -1875,8 +1875,8 @@ async function buildProductDetail(id) {
     merged.sold_count = sp.sold;
     merged.rating_avg = sp.avg;
     merged.rating_count = sp.count;
-    merged.is_mall = !!freshProduct.is_mall;
-    merged.has_vat = !!freshProduct.has_vat;
+    merged.is_mall = !!(product.is_mall || freshProduct.is_mall);
+    merged.has_vat = !!(product.has_vat || freshProduct.has_vat);
     delete merged.shop_name;
     delete merged.fs_program_code;
     delete merged.removed_from_dropbuy;
