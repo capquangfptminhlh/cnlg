@@ -59,7 +59,7 @@ async function checkDropbuy() {
   }));
 
   checks.push(await timed('Tìm kiếm sản phẩm (variations/search)', async () => {
-    const res = await fetch(`${BFF}/variations/search`, { method: 'POST', headers: headers(config), body: JSON.stringify({ page_num: 1, page_size: 5, in_stock_mode: 'ALL' }) });
+    const res = await fetch(`${BFF}/variations/search`, { method: 'POST', headers: headers(config), body: JSON.stringify({ page_num: 1, page_size: 5 }) });
     const j = await json(res);
     if (!j.success || !j.data?.items?.length) throw new Error(j.message || `HTTP ${res.status}`);
     sample = j.data.items[0];

@@ -104,6 +104,7 @@ async function maybeRelogin(io, session, { force = false } = {}) {
 
 /** Gọi khi chủ shop đăng nhập tay thành công: mở lại cơ chế tự đăng nhập */
 function resetRelogin() {
+  relogin.lastTry = 0;
   relogin.fails = 0;
   relogin.stopped = false;
   relogin.lastError = null;
@@ -139,8 +140,30 @@ async function tick(io) {
           alerts.push(`Phiên DropBuy hết hạn sau ~${hours} giờ.`);
           alertOnce(`expiring:${session.expiresAt}`, `Phiên DropBuy sẽ hết hạn sau khoảng ${hours} giờ (${new Date(session.expiresAt).toLocaleString('vi-VN')}). Đăng nhập lại trong admin để không gián đoạn tự đặt đơn.`);
         }
+        let bal = null;
         try {
-          const bal = await dropbuySession.bff('/balance/my-balance', { config: cfg });
+          bal = await dropbuySession.bff('/balance/my-balance', { config: cfg });
+        } catch (e) {
+          if (e.code === 401) {
+            console.warn('[Watchdog] Phiên BFF DropBuy trả 401 (dù cookie còn hạn) – thử đăng nhập lại từ Vault.');
+            dropbuySession.invalidate();
+            const refreshed = await maybeRelogin(io, null);
+            if (refreshed) {
+              session = refreshed;
+              bal = await dropbuySession.bff('/balance/my-balance', { config: scraper.getConfig() }).catch(err => {
+                console.warn('[Watchdog] Không đọc được số dư quỹ sau khi đăng nhập lại:', err.message);
+                return null;
+              });
+            } else {
+              session = null;
+              alerts.push('Phiên DropBuy trả 401 – cần đăng nhập lại.');
+              alertOnce(`bff401:${vnDate()}`, '⚠️ Phiên DropBuy đã hết hiệu lực bên BFF (401). Vào Admin → Kết nối DropBuy đăng nhập lại.');
+            }
+          } else {
+            console.warn('[Watchdog] Không đọc được số dư quỹ:', e.message);
+          }
+        }
+        if (bal) {
           balance = Number(bal?.avail_balance_current ?? NaN);
           const depositBal = Number(bal?.deposit_balance_current ?? NaN);
           if (rules.enabled && Number.isFinite(balance) && balance < rules.lowBalanceAlert) {
@@ -153,8 +176,6 @@ async function tick(io) {
           } else if (depositBal >= 500000) {
             sent.delete(`deposit_low:${vnDate()}`);
           }
-        } catch (e) {
-          console.warn('[Watchdog] Không đọc được số dư quỹ:', e.message);
         }
         if (session?.user && session.user.good_pricing === false) {
           alerts.push('Tài khoản DropBuy mất quyền giá sỉ F1 (good_pricing: F).');
@@ -162,7 +183,7 @@ async function tick(io) {
         } else if (session?.user?.good_pricing === true) {
           sent.delete(`good_pricing:${vnDate()}`);
         }
-        await retryWaiting(io);
+        if (session) await retryWaiting(io);
       }
     }
     if (relogin.stopped) alerts.push(`Tự đăng nhập lại đã dừng: ${relogin.lastError || 'lỗi'}.`);

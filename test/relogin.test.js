@@ -76,3 +76,33 @@ test('Tự đăng nhập lại: chỉ khi phiên hết/sắp hết, giãn cách 
   await watchdog.maybeRelogin(null, null, { force: true });
   assert.equal(calls, 3);
 });
+
+test('Watchdog tick: BFF trả 401 dù cookie còn hạn → tự đăng nhập lại từ Vault', async () => {
+  watchdog.resetRelogin();
+  vault.save('shop@example.com', 'pw');
+  let loginCalls = 0;
+  let bffAttempt = 0;
+  const origLogin = dropbuyAuth.loginDropbuy;
+  const origEnsure = dropbuySession.ensureSession;
+  const origBff = dropbuySession.bff;
+  try {
+    dropbuySession.ensureSession = async () => ({ sid: loginCalls ? 'sid-new' : 'sid-stale', expiresAt: new Date(Date.now() + 20 * 86400e3).toISOString(), user: { good_pricing: true } });
+    dropbuyAuth.loginDropbuy = async () => { loginCalls++; return { success: true }; };
+    dropbuySession.bff = async path => {
+      if (path === '/balance/my-balance') {
+        bffAttempt++;
+        if (bffAttempt === 1) { const err = new Error('Hết phiên BFF'); err.code = 401; throw err; }
+        return { avail_balance_current: 2000000, deposit_balance_current: 1000000 };
+      }
+      return {};
+    };
+    const st = await watchdog.tick(null);
+    assert.equal(loginCalls, 1);
+    assert.equal(st.balance, 2000000);
+  } finally {
+    dropbuyAuth.loginDropbuy = origLogin;
+    dropbuySession.ensureSession = origEnsure;
+    dropbuySession.bff = origBff;
+    vault.clear();
+  }
+});
