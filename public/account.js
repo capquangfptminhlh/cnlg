@@ -11,8 +11,55 @@
     document.body.dataset.tier = account.tier === 'wholesale' ? 'wholesale' : 'retail';
     renderButton();
     prefillCheckout();
+    followApproval();
     window.dispatchEvent(new CustomEvent('storefront:tier', { detail: account }));
   }
+
+  // ───────────── Biết ngay khi được duyệt ─────────────
+  // Trước đây khách phải tự quay lại xem thử. Giờ: trang đang mở thì hỏi máy chủ mỗi 45 giây (chỉ khi khách đang nhìn trang);
+  // đã đóng trang thì lần mở sau báo "đã được duyệt".
+  const KNOWN_KEY = 'hm_acct_known'; // máy này từng có tài khoản → mở hộp Đăng nhập thay vì Đăng ký
+  const WAIT_KEY = 'hm_acct_wait';
+  const APPROVED_MSG = 'Tài khoản đã được duyệt – bạn đang xem giá sỉ.';
+  const store = {
+    get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+  };
+  let approvalTimer = null;
+  let toldApproved = false;
+
+  function followApproval() {
+    const c = account.customer;
+    if (c) store.set(KNOWN_KEY, '1');
+    if (c && c.status === 'pending') {
+      store.set(WAIT_KEY, c.id);
+      if (!approvalTimer) approvalTimer = setInterval(checkApproval, 45e3);
+      return;
+    }
+    clearInterval(approvalTimer);
+    approvalTimer = null;
+    if (!c) return;
+    if (c.status === 'approved' && store.get(WAIT_KEY) === c.id) setTimeout(() => window.showToast && window.showToast(APPROVED_MSG), 600);
+    store.set(WAIT_KEY, null);
+  }
+
+  /** Đang gõ hoặc đang đặt hàng/thanh toán thì không tải lại trang, kẻo mất chữ khách vừa nhập. */
+  const isBusy = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')
+    || ['checkoutModal', 'qrModal'].some(id => document.getElementById(id)?.classList.contains('open'));
+
+  async function checkApproval() {
+    if (document.visibilityState !== 'visible' || account.customer?.status !== 'pending') return;
+    let next = null;
+    try {
+      const j = await (await fetch('/api/account/me', { credentials: 'same-origin', cache: 'no-store' })).json();
+      if (j.success) next = j.data;
+    } catch (e) { return; }
+    if (!next?.customer || next.customer.status === 'pending') return;
+    if (next.tier !== 'wholesale') { setTier(next); return; }
+    if (!isBusy()) { location.reload(); return; } // tải lại để mọi giá đổi cùng lúc; lời báo hiện sau khi tải
+    if (!toldApproved && window.showToast) { toldApproved = true; window.showToast('Tài khoản đã được duyệt. Tải lại trang để xem giá sỉ.'); }
+  }
+  document.addEventListener('visibilitychange', checkApproval);
 
   /** Khách đã đăng nhập: điền sẵn họ tên + SĐT ở form đặt hàng (chỉ ô đang trống – không ghi đè). */
   function prefillCheckout() {
@@ -31,7 +78,7 @@
     let line1 = 'Khách sỉ';
     let line2 = 'Đăng nhập';
     if (c && account.tier === 'wholesale') { line1 = esc(c.name.split(' ').pop()); line2 = '<b class="acct-tier-si">Giá sỉ</b>'; }
-    else if (c) { line1 = esc(c.name.split(' ').pop()); line2 = '<b class="acct-tier-wait">Chờ duyệt</b>'; }
+    else if (c) { line1 = esc(c.name.split(' ').pop()); line2 = `<b class="acct-tier-wait">${c.status === 'pending' ? 'Chờ duyệt' : 'Giá lẻ'}</b>`; }
     btn.innerHTML = `<i class="fa-solid fa-user-tie"></i><span>${line1}<br>${line2}</span>`;
   }
 
@@ -87,7 +134,9 @@
           <div>SĐT: ${esc(c.phone)}</div>
           ${account.tier === 'wholesale'
             ? '<div class="acct-state ok"><i class="fa-solid fa-circle-check"></i> Đã duyệt – bạn đang xem và mua theo <b>giá sỉ</b>.</div>'
-            : '<div class="acct-state wait"><i class="fa-regular fa-clock"></i> Đang chờ cửa hàng duyệt. Trong lúc chờ, giá hiển thị là giá lẻ.</div>'}
+            : c.status === 'pending'
+              ? '<div class="acct-state wait"><i class="fa-regular fa-clock"></i> <b>Đã gửi đăng ký, đang chờ cửa hàng duyệt.</b> Được duyệt là trang này tự đổi sang giá sỉ, bạn không cần đăng ký lại. Trong lúc chờ, giá hiển thị là giá lẻ.<br><a href="https://zalo.me/0769888839" target="_blank" rel="noopener">Cần giá sỉ gấp? Nhắn Zalo 0769888839</a></div>'
+              : '<div class="acct-state wait"><i class="fa-solid fa-circle-info"></i> Tài khoản chưa được xem giá sỉ. <a href="https://zalo.me/0769888839" target="_blank" rel="noopener">Nhắn Zalo 0769888839</a> để được hỗ trợ.</div>'}
         </div>
         <h4 class="acct-orders-title"><i class="fa-solid fa-receipt"></i> Đơn hàng của tôi</h4>
         <div class="acct-orders" id="acctOrders"><p class="acct-empty"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải đơn hàng…</p></div>
@@ -99,7 +148,7 @@
     } else if (view === 'register') {
       title.innerHTML = '<i class="fa-solid fa-user-plus"></i> Đăng ký khách sỉ';
       body.innerHTML = `<form class="checkout-form" id="acctForm">
-          <p class="acct-lead">Dành cho shop / đại lý mua sỉ. Cửa hàng duyệt xong bạn sẽ thấy giá sỉ khi đăng nhập.</p>
+          <p class="acct-lead">Dành cho shop / đại lý mua sỉ, miễn phí. Cửa hàng duyệt xong là bạn thấy giá sỉ.</p>
           <div class="form-row"><div class="form-field"><label>Họ tên *</label><input name="name" required maxlength="80" autocomplete="name"></div>
           <div class="form-field"><label>Số điện thoại *</label><input name="phone" type="tel" required autocomplete="tel" placeholder="09xxxxxxxx"></div></div>
           <div class="form-row"><div class="form-field"><label>Tên shop / cửa hàng</label><input name="shop_name" maxlength="120" autocomplete="organization"></div>
@@ -240,7 +289,7 @@
   // Bắt ở pha capture: nút nằm trong thẻ SP thì không mở luôn chi tiết SP
   document.addEventListener('click', e => {
     const t = e.target.closest('#accountBtn, [data-store-action="account"]');
-    if (t) { e.preventDefault(); e.stopPropagation(); show(t.dataset.acctView || 'login'); }
+    if (t) { e.preventDefault(); e.stopPropagation(); show(t.dataset.acctView || (t.id === 'accountBtn' || store.get(KNOWN_KEY) ? 'login' : 'register')); }
   }, true);
 
   document.body.dataset.tier = 'retail';

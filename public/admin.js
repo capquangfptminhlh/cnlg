@@ -335,6 +335,19 @@ async function saveCustomerPricing() {
   }
 }
 
+/** Chờ duyệt bao lâu rồi – để khách chờ lâu nổi lên. */
+function custWait(c) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(c.created_at)) / 60e3));
+  return m < 60 ? `${m} phút` : m < 2880 ? `${Math.floor(m / 60)} giờ` : `${Math.floor(m / 1440)} ngày`;
+}
+
+/** Tin báo khách đã được duyệt: admin tự chép và gửi, web không tự nhắn. */
+function approvedMessage(c) {
+  return `Chào ${c.name}, tài khoản khách sỉ của bạn trên ${location.origin} đã được duyệt.\n`
+    + `Bạn mở lại trang là thấy giá sỉ. Nếu trang hỏi đăng nhập: số điện thoại ${c.phone}, mật khẩu bạn đã đặt lúc đăng ký.`;
+}
+const showApprovedMessage = (c, lead) => uiPrompt(`${lead}\nSao chép tin dưới đây gửi khách qua Zalo:`, { value: approvedMessage(c), readOnly: true });
+
 function setCustFilter(k) {
   custFilter = k;
   renderCustomers();
@@ -355,20 +368,22 @@ function renderCustomers() {
     const actions = [
       c.status !== 'approved' ? btn(c, 'approved', '<i class="fa-solid fa-check"></i> Duyệt', 'btn-primary') : '',
       c.status === 'pending' ? btn(c, 'rejected', 'Từ chối') : '',
+      c.status === 'approved' && c.seen_approved_at === null ? `<button type="button" class="btn btn-outline" style="padding:4px 10px; font-size:12px;" data-cust-tell="${esc(c.id)}">Báo khách</button>` : '',
       c.status === 'approved' ? btn(c, 'disabled', 'Khoá') : '',
       `<button type="button" class="btn btn-outline" style="padding:4px 10px; font-size:12px;" data-cust-pass="${esc(c.id)}">Đặt lại MK</button>`
     ].join(' ');
     return `<tr>
-      <td><strong>${esc(c.name)}</strong>${c.shop_name ? `<div style="font-size:12px; color:#64748b;">${esc(c.shop_name)}</div>` : ''}</td>
+      <td><strong>${esc(c.name)}</strong>${c.shop_name ? `<div style="font-size:12px; color:#64748b;">${esc(c.shop_name)}</div>` : ''}${c.ref ? '<div style="font-size:12px; color:#0369a1;">Từ bài đăng</div>' : ''}</td>
       <td>${esc(c.phone)} <a href="https://zalo.me/${esc(c.phone)}" target="_blank" rel="noopener" style="font-size:12px;">Zalo</a></td>
       <td style="max-width:220px; font-size:12px;">${esc(c.note || '')}</td>
       <td style="font-size:12px;">${t(c.created_at)}${c.last_login_at ? `<div style="color:#64748b;">Vào gần nhất ${t(c.last_login_at)}</div>` : ''}</td>
       <td>${c.orders || 0} đơn<div style="font-size:12px; color:#64748b;">${formatPrice(c.revenue || 0)}</div></td>
-      <td><span style="color:${color}; font-weight:700;">${label}</span></td>
+      <td><span style="color:${color}; font-weight:700;">${label}</span>${c.status === 'pending' ? `<div style="font-size:12px; color:#b45309;">Đã chờ ${custWait(c)}</div>` : c.status === 'approved' && c.seen_approved_at === null ? '<div style="font-size:12px; color:#b45309;">Khách chưa quay lại xem</div>' : ''}</td>
       <td style="white-space:nowrap;">${actions}</td>
     </tr>`;
   }).join('') : '<tr><td colspan="7" style="text-align:center; color:#64748b;">Chưa có khách nào ở mục này.</td></tr>';
   document.querySelectorAll('[data-cust-status]').forEach(b => { b.onclick = () => setCustomerStatus(b.dataset.custId, b.dataset.custStatus); });
+  document.querySelectorAll('[data-cust-tell]').forEach(b => { b.onclick = () => { const c = all.find(x => x.id === b.dataset.custTell); if (c) showApprovedMessage(c, `${c.name} (${c.phone}) đã được duyệt nhưng chưa quay lại xem giá sỉ.`); }; });
   document.querySelectorAll('[data-cust-pass]').forEach(b => { b.onclick = () => resetCustomerPassword(b.dataset.custPass); });
 }
 
@@ -413,8 +428,8 @@ async function setCustomerStatus(id, status) {
   try {
     const json = await (await adminFetch(`/api/admin/customers/${encodeURIComponent(id)}/status`, { method: 'POST', body: JSON.stringify({ status }) })).json();
     if (!json.success) throw new Error(json.error);
-    if (status === 'approved') uiAlert(`Đã duyệt ${json.data.name} – khách đăng nhập là thấy giá sỉ.`);
     loadCustomers();
+    if (status === 'approved') showApprovedMessage(json.data, `Đã duyệt ${json.data.name} (${json.data.phone}).`);
   } catch (e) {
     uiAlert('Không cập nhật được: ' + e.message);
   }
