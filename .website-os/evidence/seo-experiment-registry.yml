@@ -27,10 +27,10 @@ experiments:
     checkpoints_days: [7, 28, 56]
     stop_rollback: "Nếu CTR trang chủ giảm >20% tương đối so với 28 ngày trước và không trùng biến động core update → revert."
     sample_caveat: "Trang chủ là 1 URL; không có ý nghĩa thống kê, chỉ là sửa đúng sự thật."
-    reviewer_1: PENDING
-    reviewer_2: PENDING
-    owner_approval: PENDING
-    status: READY_FOR_REVIEW
+    reviewer_1: "WAIVED by owner (DR-SEO-2026-12-31-01)"
+    reviewer_2: "WAIVED by owner (DR-SEO-2026-12-31-01)"
+    owner_approval: APPROVED 2026-12-31
+    status: APPROVED_FOR_TEST
 
   - experiment_id: BESI-SEO-002
     title: llms.txt và FAQ không nói "0 thương hiệu"
@@ -49,10 +49,10 @@ experiments:
     guardrails: ["Không thêm claim mới", "Không bịa brand"]
     checkpoints_days: [7, 28, 56]
     stop_rollback: "Không có rủi ro xếp hạng; revert nếu test UI vỡ."
-    reviewer_1: PENDING
-    reviewer_2: PENDING
-    owner_approval: PENDING
-    status: READY_FOR_REVIEW
+    reviewer_1: "WAIVED by owner (DR-SEO-2026-12-31-01)"
+    reviewer_2: "WAIVED by owner (DR-SEO-2026-12-31-01)"
+    owner_approval: APPROVED 2026-12-31
+    status: APPROVED_FOR_TEST
 
   - experiment_id: BESI-SEO-003
     title: Product JSON-LD đủ ảnh thư viện
@@ -70,10 +70,10 @@ experiments:
     guardrails: ["Ảnh phải tải được qua /cdn (anti-leak)", "Không thêm ảnh của nguồn hàng chưa che"]
     checkpoints_days: [7, 28, 56]
     stop_rollback: "Nếu Rich Results Test báo lỗi image hoặc số item hợp lệ giảm → revert."
-    reviewer_1: PENDING
-    reviewer_2: PENDING
-    owner_approval: PENDING
-    status: READY_FOR_REVIEW
+    reviewer_1: "WAIVED by owner (DR-SEO-2026-12-31-01)"
+    reviewer_2: "WAIVED by owner (DR-SEO-2026-12-31-01)"
+    owner_approval: APPROVED 2026-12-31
+    status: APPROVED_FOR_TEST
 
   - experiment_id: BESI-SEO-004
     title: Sitemap index không ghi lastmod giả
@@ -92,10 +92,10 @@ experiments:
     guardrails: ["Không đổi số lượng/URL trong sitemap"]
     checkpoints_days: [7, 28, 56]
     stop_rollback: "Nếu GSC báo lỗi sitemap → revert."
-    reviewer_1: PENDING
-    reviewer_2: PENDING
-    owner_approval: PENDING
-    status: READY_FOR_REVIEW
+    reviewer_1: "WAIVED by owner (DR-SEO-2026-12-31-01)"
+    reviewer_2: "WAIVED by owner (DR-SEO-2026-12-31-01)"
+    owner_approval: APPROVED 2026-12-31
+    status: APPROVED_FOR_TEST
 
   - experiment_id: BESI-SEO-005
     title: Meta description danh mục có số lượng + giá từ (thay mẫu chung)

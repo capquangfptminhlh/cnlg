@@ -1,0 +1,16 @@
+# Decision Record – phê duyệt triển khai BESI-SEO-001..004
+decision_id: DR-SEO-2026-12-31-01
+date: 2026-12-31
+scope: "PR capquangfptminhlh/cnlg#36 – 4 sửa lỗi thực tế/kỹ thuật (số SP thống nhất, llms/FAQ 0 thương hiệu, Product.image gallery, sitemap lastmod thật)"
+central_standard: standards/Website_OS_SEO_Alpha_Research_Gate_v1.0.0.md @ 6d0b7c7c4d8458746f552704ce8d6fe517d9c847
+rule_deviated: "Experiment acceptance contract – tối thiểu 2 reviewer độc lập trước khi lên production"
+deviation: "Chủ site (owner repo capquangfptminhlh) phê duyệt trực tiếp trong phiên làm việc ngày 2026-12-31, chấp nhận bỏ bước 2 reviewer cho 4 mục này."
+owner_statement: "Duyệt và merge ngay. Bạn là chủ site chấp nhận bỏ bước 2 reviewer; mình bỏ draft và merge vào main (= deploy)"
+justification: "Cả 4 mục là sửa sai sự thật / lỗi kỹ thuật (OFFICIAL), không đổi title, H1, canonical, chỉ thị index hay liên kết nội bộ; được phép đề xuất trong thời gian core update với phê duyệt rõ ràng của con người."
+core_update_context: "January 2027 core update đang diễn ra (từ 2026-12-16) – không kết luận nhân quả về xếp hạng cho tới khi kết thúc + 7 ngày."
+reviewer_1: "WAIVED by owner"
+reviewer_2: "WAIVED by owner"
+owner_approval: APPROVED
+applies_to: [BESI-SEO-001, BESI-SEO-002, BESI-SEO-003, BESI-SEO-004]
+does_not_apply_to: [BESI-SEO-005, BESI-SEO-006, BESI-SEO-007, BESI-SEO-008, BESI-SEO-009, BESI-SEO-010]
+rollback: "git revert commit merge; updater Windows tự kéo main và khởi động lại."
