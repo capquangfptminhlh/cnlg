@@ -314,4 +314,6 @@ test('DropBuy mapItem & server xuất is_mall và has_vat chính xác', () => {
   assert.match(srv, /has_vat:\s*!!p\.has_vat/);
   assert.match(srv, /is_mall:\s*!!p\.is_mall/);
   assert.match(srv, /if \(vatOnly\) products = products\.filter\(p => !!p\.has_vat\)/);
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'services', 'dropbuyScraper.js'), 'utf8'), /in_stock_mode/);
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'services', 'dropbuyHealth.js'), 'utf8'), /in_stock_mode/);
 });

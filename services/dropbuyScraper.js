@@ -387,7 +387,7 @@ async function fetchStockMap(ids, config = getConfig(), batchSize = 700, { retri
 /** Tra 1 sản phẩm trực tiếp trên DropBuy theo SKU (dùng khi khách đặt hàng / mở chi tiết). */
 async function searchBySku(sku, config = getConfig()) {
   if (config.dropbuy?.cookieHeader) await dropbuySession.ensureSession(config).catch(() => null);
-  const res = await fetch(DROPBUY_API_SEARCH, { method: 'POST', headers: dropbuyHeaders(config), body: JSON.stringify({ page_num: 1, page_size: 5, in_stock_mode: 'ALL', keyword: sku }) });
+  const res = await fetch(DROPBUY_API_SEARCH, { method: 'POST', headers: dropbuyHeaders(config), body: JSON.stringify({ page_num: 1, page_size: 5, keyword: sku }) });
   if (!res.ok) throw new Error(`search HTTP ${res.status}`);
   const json = await res.json();
   if (!json.success) throw new Error(json.message || 'search lỗi');
