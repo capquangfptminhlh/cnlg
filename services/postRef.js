@@ -166,13 +166,25 @@ function anonymousOrder(o) {
   };
 }
 
-function report(orders, sinceIso, now = Date.now()) {
+/** Số khách đăng ký sỉ theo mã bài: chỉ số đếm, không kèm thông tin khách. */
+function signupsByRef(customers, sinceMs) {
+  const out = {};
+  for (const c of customers || []) {
+    if (!validCode(c.ref) || !(Date.parse(c.created_at) >= sinceMs)) continue;
+    const row = out[c.ref] || (out[c.ref] = { signups: 0, approved: 0 });
+    row.signups += 1;
+    if (c.status === 'approved') row.approved += 1;
+  }
+  return out;
+}
+
+function report(orders, sinceIso, now = Date.now(), customers = []) {
   const since = Date.parse(sinceIso) || now - 30 * 86400e3;
   const list = (orders || []).filter(o => Date.parse(o.created_at) >= since).map(anonymousOrder);
   const c = loadClicks();
   const refClicks = {};
   for (const [k, v] of Object.entries(c)) if (Date.parse(v.last) >= since) refClicks[k] = v;
-  return { since: new Date(since).toISOString(), orders: list, clicks: refClicks };
+  return { since: new Date(since).toISOString(), orders: list, clicks: refClicks, signups: signupsByRef(customers, since) };
 }
 
-module.exports = { COOKIE, MAX_AGE_S, validCode, isBot, productIdFromPath, capture, fromRequest, getKey, requireKey, normPhone, phoneHash, anonymousOrder, report, recordClick, flushClicks, _reset: () => { clicks = null; } };
+module.exports = { COOKIE, MAX_AGE_S, validCode, isBot, productIdFromPath, capture, fromRequest, getKey, requireKey, normPhone, phoneHash, anonymousOrder, signupsByRef, report, recordClick, flushClicks, _reset: () => { clicks = null; } };

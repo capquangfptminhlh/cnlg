@@ -69,6 +69,7 @@ const besiSpecLocalAI = require('./services/besi/specLocalAI');
 const specReviewStore = createSpecReviewStore();
 const shipments = require('./services/shipments');
 const postRef = require('./services/postRef');
+const customerReminder = require('./services/customerReminder');
 const deliveryEta = require('./services/deliveryEta');
 
 const CARRIER = { V: 'Viettel Post', S: 'SPX Express' };
@@ -2542,7 +2543,7 @@ app.post('/api/admin/orders/:id/test-flag', requireAdmin, (req, res) => {
 // App LHMLead-CRM đọc đơn ẩn danh (không tên/SĐT/địa chỉ) để biết bài đăng nào ra đơn.
 app.get('/api/attribution/orders', rateLimit('attribution', 10 * 60e3, 60), postRef.requireKey, (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json({ success: true, data: postRef.report(orderStore.getOrders(), req.query.since) });
+  res.json({ success: true, data: postRef.report(orderStore.getOrders(), req.query.since, Date.now(), customers.getAll()) });
 });
 // Admin lấy khoá thống kê để dán/kết nối vào app CRM (khoá này chỉ đọc được đơn ẩn danh).
 app.get('/api/admin/attribution-key', requireAdmin, (req, res) => {
@@ -3334,17 +3335,17 @@ const STATUS_MSG = {
 };
 
 app.get('/api/account/me', (req, res) => {
-  res.set('Cache-Control', 'private, no-store').json({ success: true, data: accountView(customers.fromRequest(req)) });
+  res.set('Cache-Control', 'private, no-store').json({ success: true, data: accountView(customers.markSeenApproved(customers.fromRequest(req))) });
 });
 
 app.post('/api/account/register', sameOrigin, rateLimit('acct-register', 60 * 60e3, 5), (req, res) => {
   try {
     const b = req.body || {};
-    const c = customers.register({ phone: b.phone, password: b.password, name: b.name, shop_name: b.shop_name, note: b.note });
+    const c = customers.register({ phone: b.phone, password: b.password, name: b.name, shop_name: b.shop_name, note: b.note, ref: postRef.fromRequest(req) });
     const full = customers.getAll().find(x => x.id === c.id);
     customers.setCookie(res, full, isHttpsRequest(req));
     emitAdmin(io, 'ADMIN_CUSTOMERS_CHANGED', { id: c.id, status: c.status });
-    notify.alert(`Khách sỉ mới đăng ký chờ duyệt: ${c.name}${c.shop_name ? ` (${c.shop_name})` : ''} – ${maskPhone(c.phone)}. Duyệt ở Admin → Khách sỉ.`).catch(() => {});
+    notify.alert(`Khách sỉ mới đăng ký chờ duyệt: ${c.name}${c.shop_name ? ` (${c.shop_name})` : ''} – ${maskPhone(c.phone)}${full.ref ? ', từ bài đăng' : ''}. Duyệt ở Admin → Khách sỉ.`).catch(() => {});
     res.set('Cache-Control', 'no-store').json({ success: true, data: accountView(full), message: STATUS_MSG.pending });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
@@ -3386,7 +3387,7 @@ app.post('/api/account/logout', sameOrigin, (req, res) => {
 });
 
 app.get('/api/admin/customers', requireAdmin, (req, res) => {
-  const all = customers.getAll().map(customers.view).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const all = customers.getAll().map(customers.adminView).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   const orders = orderStore.getOrders();
   const stats = new Map();
   for (const o of orders) {
@@ -3503,6 +3504,7 @@ if (require.main === module) {
     funnel.start();
     watchdog.startWatchdog(io);
     notify.startZaloBotPolling();
+    customerReminder.start({ customers, alert: notify.alert }); // khách sỉ chờ duyệt quá 30 phút → nhắc chủ shop một lần
 
     // Định kỳ mỗi 2 phút đồng bộ trạng thái đơn hàng từ DropBuy đến khi hoàn tất
     setInterval(() => {

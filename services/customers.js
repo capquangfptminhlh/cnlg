@@ -70,6 +70,8 @@ const view = c => (c ? {
   id: c.id, phone: c.phone, name: c.name, shop_name: c.shop_name || '', note: c.note || '', status: c.status,
   created_at: c.created_at, approved_at: c.approved_at || null, last_login_at: c.last_login_at || null
 } : null);
+/** Phần chỉ admin xem: mã bài đăng đã mang khách tới, và khách đã quay lại xem giá sỉ sau khi duyệt chưa (undefined = không theo dõi). */
+const adminView = c => (c ? { ...view(c), ref: c.ref || null, seen_approved_at: c.seen_approved_at } : null);
 
 function validPassword(p) {
   const s = String(p || '');
@@ -78,7 +80,7 @@ function validPassword(p) {
   return null;
 }
 
-function register({ phone, password, name, shop_name, note }, { status = 'pending', created_by = 'self' } = {}) {
+function register({ phone, password, name, shop_name, note, ref }, { status = 'pending', created_by = 'self' } = {}) {
   const p = normPhone(phone);
   if (!p) throw new Error('Số điện thoại không hợp lệ.');
   const n = String(name || '').trim().slice(0, 80);
@@ -92,6 +94,7 @@ function register({ phone, password, name, shop_name, note }, { status = 'pendin
     phone: p, name: n, shop_name: String(shop_name || '').trim().slice(0, 120), note: String(note || '').trim().slice(0, 300),
     status, pass: hashPassword(password), pwv: 1, created_at: new Date().toISOString(),
     ...(created_by !== 'self' ? { created_by } : {}),
+    ...(ref?.code ? { ref: ref.code, ref_clicked_at: ref.clicked_at || null } : {}),
     ...(status === 'approved' ? { approved_at: new Date().toISOString() } : {})
   };
   list.push(c);
@@ -138,7 +141,19 @@ function setStatus(id, status) {
   const c = getAll().find(x => x.id === id);
   if (!c) return null;
   const now = new Date().toISOString();
-  return view(update(id, { status, ...(status === 'approved' && !c.approved_at ? { approved_at: now } : {}), status_at: now }));
+  return view(update(id, { status, ...(status === 'approved' && !c.approved_at ? { approved_at: now, seen_approved_at: null } : {}), status_at: now }));
+}
+
+/** Khách mở web lần đầu sau khi được duyệt → ghi giờ (chỉ ghi file một lần cho mỗi khách). */
+function markSeenApproved(c) {
+  if (!c || c.status !== 'approved' || c.seen_approved_at !== null) return c;
+  return update(c.id, { seen_approved_at: new Date().toISOString() }) || c;
+}
+
+/** Đã nhắc chủ shop về các khách này (services/customerReminder.js). */
+function markReminded(ids, at) {
+  const set = new Set(ids);
+  saveAll(getAll().map(c => (set.has(c.id) ? { ...c, reminded_at: at } : c)));
 }
 
 /** Admin đặt lại mật khẩu: phiên cũ của khách mất hiệu lực. */
@@ -198,6 +213,6 @@ function clearCookie(res, secure) {
 }
 
 module.exports = {
-  COOKIE, STATUSES, normPhone, register, createByAdmin, generatePassword, login, setStatus, resetPassword, remove, getAll, view,
+  COOKIE, STATUSES, normPhone, register, createByAdmin, generatePassword, login, setStatus, resetPassword, remove, getAll, view, adminView, markSeenApproved, markReminded,
   sessionToken, orderKey, checkOrderKey, fromCookieHeader, fromRequest, isWholesale, setCookie, clearCookie
 };

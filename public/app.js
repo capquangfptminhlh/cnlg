@@ -788,7 +788,7 @@ function productCardHtml(p) {
         <div class="card-pricing">
           <span class="price-highlight">${formatPrice(p.price)}</span>
           ${p.original_price > p.price ? `<span class="price-old-row"><span class="price-strike">${formatPrice(p.original_price)}</span>${p.discount_percent > 0 ? `<span class="price-off">-${p.discount_percent}%</span>` : ''}</span>` : ''}
-          ${!soldOut ? (p.original_price > p.price && (p.original_price - p.price) >= 3000 ? `<span class="si-save-chip"><i class="fa-solid fa-fire-flame-curved"></i> Rẻ hơn ${formatCompactVnd(p.original_price - p.price)}${isWholesaleView() ? ' · Giá sỉ' : ''}</span>` : (isWholesaleView() ? `<span class="si-save-chip is-base"><i class="fa-solid fa-check-double"></i> Giá sỉ của bạn</span>` : `<span class="si-save-chip is-base is-login" data-store-action="account"><i class="fa-solid fa-user-tie"></i> Khách sỉ: đăng nhập xem giá sỉ</span>`)) : ''}
+          ${!soldOut ? (p.original_price > p.price && (p.original_price - p.price) >= 3000 ? `<span class="si-save-chip"><i class="fa-solid fa-fire-flame-curved"></i> Rẻ hơn ${formatCompactVnd(p.original_price - p.price)}${isWholesaleView() ? ' · Giá sỉ' : ''}</span>` : (isWholesaleView() ? `<span class="si-save-chip is-base"><i class="fa-solid fa-check-double"></i> Giá sỉ của bạn</span>` : `<span class="si-save-chip is-base is-login" data-store-action="account"><i class="fa-solid fa-user-tie"></i> Khách sỉ: đăng ký xem giá sỉ</span>`)) : ''}
         </div>
 
         <div class="card-meta">
@@ -1072,7 +1072,7 @@ function renderDetailModal(prod) {
               : `<span class="stock-status-pill is-in" style="background: rgba(16,185,129,.15); color: #059669; font-weight: 700;"><i class="fa-solid fa-boxes-stacked"></i> Sẵn kho: <strong style="color: #047857;">${(v && v.stock != null && Number(v.stock) > 0) ? `${v.stock} sản phẩm (Giao ngay)` : (prod.stock != null && Number(prod.stock) > 0) ? `${prod.stock} sản phẩm (Giao ngay)` : 'Còn hàng (Giao ngay toàn quốc)'}</strong></span>`}
         </div>
 
-        ${!soldOut ? `<div class="detail-si-banner${prod.is_flash_sale ? ' is-flash' : ''}"><div class="detail-si-left"><i class="fa-solid ${prod.is_flash_sale ? 'fa-bolt' : 'fa-tags'}"></i> <strong>${isWholesaleView() ? (prod.is_flash_sale ? 'FLASH SALE GIÁ SỈ TẬN KHO' : 'GIÁ SỈ DÀNH CHO BẠN') : (prod.is_flash_sale ? 'FLASH SALE' : 'GIÁ LẺ')}</strong></div>${isWholesaleView() ? (original && original > price ? `<span class="detail-si-save">Rẻ hơn ${formatPrice(original - price)}</span>` : '') : `<button type="button" class="detail-si-save detail-si-login" data-store-action="account">Khách sỉ? Đăng nhập xem giá sỉ</button>`}</div>` : ''}
+        ${!soldOut ? `<div class="detail-si-banner${prod.is_flash_sale ? ' is-flash' : ''}"><div class="detail-si-left"><i class="fa-solid ${prod.is_flash_sale ? 'fa-bolt' : 'fa-tags'}"></i> <strong>${isWholesaleView() ? (prod.is_flash_sale ? 'FLASH SALE GIÁ SỈ TẬN KHO' : 'GIÁ SỈ DÀNH CHO BẠN') : (prod.is_flash_sale ? 'FLASH SALE' : 'GIÁ LẺ')}</strong></div>${isWholesaleView() ? (original && original > price ? `<span class="detail-si-save">Rẻ hơn ${formatPrice(original - price)}</span>` : '') : `<button type="button" class="detail-si-save detail-si-login" data-store-action="account">Khách sỉ? Đăng ký xem giá sỉ</button>`}</div>` : ''}
         <div class="detail-pricing-box">
           <span class="detail-price-main">${formatPrice(price)}</span>
           ${original ? `<span class="detail-price-sub">${formatPrice(original)}</span>` : ''}
