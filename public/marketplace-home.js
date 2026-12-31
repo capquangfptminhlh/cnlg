@@ -174,8 +174,8 @@
   window.addEventListener('storefront:flash-sale-rendered', updateHeartButtons);
 
   function jumpToCatalog() {
-    const el = document.getElementById('catalog');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const el = document.querySelector('#catalog .filter-bar') || document.getElementById('catalog');
+    if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   }
   function resetToAllIfNeeded() {
     if (typeof state !== 'undefined' && state.currentCategory !== 'all') {

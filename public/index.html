@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="/besi-logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/marketplace.css">
@@ -99,7 +99,7 @@
     </aside>
     <div class="market-discovery">
       <nav class="market-links" aria-label="Điều hướng cửa hàng">
-        <a class="active" href="/">Trang chủ</a><a href="#catalog">Tất cả sản phẩm</a><a class="nav-taobao" href="/taobao"><i class="fa-solid fa-globe"></i> Taobao</a><a href="#categoryPanel">Danh mục</a><a href="#flashSaleSection" class="nav-flash-link"><i class="fa-solid fa-bolt"></i> Flash Sale</a><button type="button" data-store-action="sort-low">Giá tốt mỗi ngày</button><button type="button" data-store-action="sort-discount">Ưu đãi nổi bật</button><button type="button" data-store-action="favorites"><i class="fa-regular fa-heart"></i> Yêu thích</button><button type="button" data-store-action="track">Đơn hàng</button>
+        <a class="active" href="/">Trang chủ</a><a href="#catalog">Tất cả sản phẩm</a><a class="nav-taobao" href="/taobao"><i class="fa-solid fa-globe"></i> Taobao</a><a href="#categoryPanel">Danh mục</a><a href="#flashSaleSection" class="nav-flash-link"><i class="fa-solid fa-bolt"></i> Flash Sale</a><a href="/?vat=1" class="nav-vat-link" title="Chỉ xem sản phẩm có thể xuất hoá đơn VAT"><i class="fa-solid fa-file-invoice"></i> Có xuất VAT</a><button type="button" data-store-action="sort-low">Giá tốt mỗi ngày</button><button type="button" data-store-action="sort-discount">Ưu đãi nổi bật</button><button type="button" data-store-action="favorites"><i class="fa-regular fa-heart"></i> Yêu thích</button><button type="button" data-store-action="track">Đơn hàng</button>
       </nav>
       <section class="market-hero" aria-label="Giới thiệu cửa hàng">
         <div class="market-main-banner">
@@ -237,12 +237,12 @@
         <div class="price-filters">
           <button class="price-pill active" data-min="" data-max="">Tất cả giá</button>
           <button class="price-pill pill-flash" data-flash="1" data-min="" data-max=""><i class="fa-solid fa-bolt"></i> Flash Sale</button>
+          <button type="button" class="price-pill pill-vat" id="vatFilterPill" data-vat="1" aria-pressed="false" title="Chỉ xem sản phẩm có thể xuất hoá đơn VAT"><i class="fa-solid fa-file-invoice"></i> Có xuất VAT</button>
           <button class="price-pill pill-hot" data-min="0" data-max="99000"><i class="fa-solid fa-fire"></i> &lt; 99K</button>
           <button class="price-pill" data-min="0" data-max="500000">&lt; 500K</button>
           <button class="price-pill" data-min="500000" data-max="1000000">500K - 1TR</button>
           <button class="price-pill" data-min="1000000" data-max="2000000">1TR - 2TR</button>
           <button class="price-pill" data-min="2000000" data-max="">&gt; 2TR</button>
-          <button type="button" class="price-pill pill-vat" id="vatFilterPill" data-vat="1" aria-pressed="false" title="Chỉ xem sản phẩm có thể xuất hoá đơn VAT"><i class="fa-solid fa-file-invoice"></i> Có xuất VAT</button>
         </div>
 
         <!-- Sort dropdown -->

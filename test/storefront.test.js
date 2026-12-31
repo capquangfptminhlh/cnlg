@@ -153,7 +153,7 @@ test('approved BESI design is product-first and responsive',()=>{
   const css=read('public/besi-marketplace-2026.css');
   const index=read('public/index.html');
   assert.match(index, /<title>BESI/);
-  assert.match(index, /Be\+Vietnam\+Pro:wght@400;500;600;700;800;900/);
+  assert.match(index, /Montserrat:wght@600;700;800/); // 31/12/2026: tiêu đề Montserrat, thân bài font hệ thống
   assert.match(index, /class="logo-mark-letter">b\.<\/span>/);
   assert.match(index, /href="\/besi-logo\.svg"/);
   assert.match(index, /href="\/besi-marketplace-2026\.css"/);
@@ -264,5 +264,12 @@ test('Storefront renders Shop Mall tag, VAT capability note, and Có xuất VAT 
   assert.match(homeJs,/case 'filter-vat'/);
   assert.match(convJs,/besi-pick-mall/);
   assert.match(convJs,/besi-pick-vat/);
+  // 31/12/2026: lọc VAT phải tìm thấy được – link menu, nút đứng ngay sau Flash Sale (hiện trên mobile), nhãn bấm được
+  assert.match(html,/class="nav-vat-link"[^>]*href="\/\?vat=1"|href="\/\?vat=1" class="nav-vat-link"/);
+  assert.ok(html.indexOf('id="vatFilterPill"') < html.indexOf('data-max="99000"'), 'nút Có xuất VAT phải đứng trước < 99K');
+  assert.match(appJs,/closest\('\.vat-pill, \.detail-vat-pill, \.besi-pick-vat'\)/);
+  assert.match(cleanCss,/\.vat-pill, \.detail-vat-pill, \.besi-pick-vat \{ cursor: pointer; \}/);
+  assert.match(cleanCss,/--font-display: Montserrat/);
+  assert.doesNotMatch(html,/Be\+Vietnam\+Pro/);
   assert.equal((cleanCss.match(/\{/g)||[]).length,(cleanCss.match(/\}/g)||[]).length);
 });

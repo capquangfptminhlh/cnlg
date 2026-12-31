@@ -430,3 +430,25 @@ body.no-brands #brandBar { display: none !important; }
 .besi-pick-mall { font-size: 10px; font-weight: 800; color: #fff; background: #dc2626; border-radius: 999px; padding: 1px 6px; }
 .besi-pick-vat { font-size: 10px; font-weight: 700; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 999px; padding: 1px 6px; }
 .besi-spec-tags { margin-top: 4px; margin-bottom: 2px; }
+
+/* ── Chữ (chủ shop 31/12/2026): bỏ Be Vietnam Pro / Inter "kiểu AI". Thân bài dùng font hệ thống (Roboto trên Android,
+   Segoe UI trên Windows, SF trên iPhone – không phải tải), tiêu đề / giá / nút dùng Montserrat đậm. ── */
+:root {
+  --font: Roboto, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: Montserrat, Roboto, 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+}
+html, body, button, input, select, textarea { font-family: var(--font) !important; }
+body { -webkit-font-smoothing: auto; letter-spacing: 0; }
+h1, h2, h3, h4, .logo-text, .catalog-title, .premium-section-heading, .stage-title, .brand-bar-title, .rv-title, .bfy-title-wrap,
+.price-highlight, .detail-price, .card-pricing .price-highlight, .fs-logo-word, .market-banner-copy h1, .market-banner-copy h1 em,
+.bfs-pill, .price-pill, .btn-buy-instant, .btn-add-mini, .featured-buy, .market-links a, .market-links button,
+.besi-universal-heading, .besi-spec-possible-heading, .sidebar-heading { font-family: var(--font-display) !important; }
+.premium-heading-kicker, .banner-overline, .card-category, .detail-brand, .logo-sub { font-family: var(--font-display) !important; letter-spacing: .4px; }
+
+/* Lọc VAT dễ thấy: link trên menu, nhãn trên thẻ bấm được */
+.market-links .nav-vat-link { color: #047857; }
+.market-links .nav-vat-link:hover, .market-links .nav-vat-link.active { color: #065f46; }
+.vat-pill, .detail-vat-pill, .besi-pick-vat { cursor: pointer; }
+.vat-pill:hover, .detail-vat-pill:hover, .besi-pick-vat:hover { background: #059669; color: #fff; border-color: #059669; }
+.vat-pill:hover i { color: #fff; }
+.price-filters .pill-vat { color: #047857; border-color: #a7f3d0; background: #ecfdf5; }

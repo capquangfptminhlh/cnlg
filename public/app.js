@@ -2736,6 +2736,19 @@ pricePills.forEach(pill => {
   });
 });
 
+/** Nhãn "Có thể xuất VAT" trên thẻ / chi tiết / gợi ý: bấm vào là lọc luôn (trước đây chỉ là nhãn tĩnh, khách không biết lọc ở đâu). */
+document.addEventListener('click', (e) => {
+  const tag = e.target.closest('.vat-pill, .detail-vat-pill, .besi-pick-vat');
+  if (!tag || tag.closest('#vatFilterPill, .bfs-pill')) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (!vatFilterPill) { window.location.href = '/?vat=1'; return; }
+  document.getElementById('closeDetailModalBtn')?.click();
+  if (state.currentCategory !== 'all') document.querySelector('#categoriesContainer .cat-btn[data-id="all"]')?.click();
+  if (!state.vatOnly) vatFilterPill.click();
+  setTimeout(() => document.querySelector('.filter-bar')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+}, true);
+
 if (vatFilterPill) {
   vatFilterPill.addEventListener('click', () => {
     state.vatOnly = !state.vatOnly;
