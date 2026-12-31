@@ -96,3 +96,20 @@ test('robots.txt cho Google đọc dữ liệu SP, chặn phần riêng tư; sit
   assert.match(pagesXml, /<loc>https:\/\/besi\.com\.vn\/danh-muc\/1-dien-thoai-phu-kien<\/loc>/);
   assert.match(pagesXml, /<loc>https:\/\/besi\.com\.vn\/thuong-hieu\/lock-lock<\/loc>/);
 });
+
+test('sitemap index: lastmod là ngày cập nhật SP thật (truyền vào), không truyền thì bỏ thẻ – không ghi "hôm nay" giả', () => {
+  const withMod = seo.sitemapIndexXml(req, 10, '2026-12-29T19:13:50+07:00');
+  assert.match(withMod, /<lastmod>2026-12-29<\/lastmod>/);
+  const noMod = seo.sitemapIndexXml(req, 10);
+  assert.doesNotMatch(noMod, /<lastmod>/);
+  assert.equal((noMod.match(/<sitemap>/g) || []).length, 2);
+});
+
+test('JSON-LD Product: ảnh gồm ảnh đại diện + thư viện ảnh chi tiết (tối đa 6, không trùng), chuỗi hay {url} đều nhận', () => {
+  const p = { id: 9, slug: 'may-loc', name: 'Máy lọc', price: 431000, in_stock: true, image: '/cdn/md/a.jpg' };
+  const ld = pages.productLd(base, p, { gallery: [{ url: '/cdn/md/a.jpg' }, { url: '/cdn/md/b.jpg', thumb: '/cdn/sm/b.jpg' }, '/cdn/md/c.jpg', null, { url: '' }] });
+  assert.deepEqual(ld.image, ['https://besi.com.vn/cdn/md/a.jpg', 'https://besi.com.vn/cdn/md/b.jpg', 'https://besi.com.vn/cdn/md/c.jpg']);
+  const many = pages.productLd(base, p, { gallery: Array.from({ length: 12 }, (_, i) => `/cdn/md/g${i}.jpg`) });
+  assert.equal(many.image.length, 6);
+  assert.equal(pages.productLd(base, p).image.length, 1); // không có thư viện → như cũ
+});

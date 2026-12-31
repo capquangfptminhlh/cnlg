@@ -2,12 +2,22 @@ website_os_source_repo: capquangfptminhlh/seo-web
 website_os_source_ref: main
 website_os_manifest: governance/website-os.manifest.yml
 website_os_entrypoint: AGENTS.md
-project_name: cnlg
+project_name: cnlg (BESI – besi.com.vn)
 project_repo: capquangfptminhlh/cnlg
 compliance_status: REQUIRED
-observed_at: UNKNOWN
-source_commit_sha: UNKNOWN
-mandatory_read_complete: false
-bootstrap_decision: HOLD
+observed_at: 2026-12-31T02:23:49Z
+source_commit_sha: 6d0b7c7c4d8458746f552704ce8d6fe517d9c847
+manifest_version: 1.4.0
+mandatory_read_complete: true
+bootstrap_decision: PASS
 enforcement_target: auto
 evidence_dir: .website-os/evidence
+local_seo: false
+full_scope_launch_required: true
+all_new_production_images_required: false
+launch_scope_decision: HOLD
+launch_completeness_decision: HOLD
+post_launch_editorial_max_qualified_articles_per_day: 3
+ranking_guarantee: false
+# Engine `--gate auto` 2026-12-31: FAIL (thiếu toàn bộ artifact K0 / D-Pre / D0 cho site đang chạy) → chưa được tuyên bố Website OS PASS.
+# Chỉ Bootstrap + SEO Alpha read attestation (.website-os/evidence/seo-alpha-bootstrap.yml) là PASS.

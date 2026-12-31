@@ -1,0 +1,70 @@
+# Baseline SEO/AEO/GEO cho besi.com.vn – đo ngày 2026-12-31 (research-only, không phải bằng chứng xếp hạng)
+observed_at: 2026-12-31T02:30:00Z
+site: https://besi.com.vn
+repo_commit_audited: 2cfeb8f  # origin/main lúc rà soát
+central_source_commit_sha: 6d0b7c7c4d8458746f552704ce8d6fe517d9c847
+
+google_search_status:
+  source: https://status.search.google.com/incidents.json (đọc 2026-12-31)
+  ongoing: "January 2027 core update – bắt đầu 2026-12-16, CHƯA kết thúc"
+  recent: ["December 2026 core update 2026-11-24 → 2026-12-18", "December 2026 spam update 2026-12-08 → 2026-12-09"]
+  consequence: "ĐÓNG BĂNG thay đổi on-page/internal-link/sitemap tuỳ ý cho tới khi core update kết thúc + 7 ngày; chỉ sửa lỗi thực tế/kỹ thuật khi có người duyệt rõ ràng. Không kết luận nhân quả về xếp hạng trong giai đoạn này."
+
+gsc_baseline_90d:
+  status: UNKNOWN
+  reason: "Phiên này không có quyền Search Console / không có export API (date,query,page). Trang chủ không có meta google-site-verification → không xác định được property đã xác minh hay chưa (có thể xác minh qua DNS: UNKNOWN)."
+  clicks: UNKNOWN
+  impressions: UNKNOWN
+  ctr: UNKNOWN
+  avg_position: UNKNOWN
+  indexed_urls: UNKNOWN
+  ai_impressions: UNKNOWN
+  conversions_revenue: UNKNOWN
+
+core_web_vitals:
+  field_crux: UNKNOWN  # PageSpeed Insights API trả 429 (hết quota ngày) – owner chạy lại tại pagespeed.web.dev
+  lab_lighthouse_12_8_2_mobile_simulated_4g:
+    url: https://besi.com.vn/
+    performance_score: 0.54
+    seo_score: 1.0
+    fcp_s: 5.3
+    lcp_s: 6.6
+    tbt_ms: 380
+    cls: 0.002
+    speed_index_s: 5.3
+    server_response_ms: 250
+    lcp_element: "section.market-hero p (chữ trong banner – bị chặn bởi CSS/font)"
+    render_blocking:
+      - { url: "https://besi.com.vn/bundle.css?v=…", bytes: 64847, est_ms: 1800 }
+      - { url: "https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro…&display=swap", bytes: 1097, est_ms: 943 }
+    dom_elements: 2755
+    main_thread_work_s: 7.4
+    unused_css_kib: 51
+    unused_js_kib: 30
+    static_asset_cache_ttl: "4 giờ (max-age=14400) cho JS/ảnh có fingerprint ?v= → có thể dài hơn"
+  caveat: "Lab mobile throttled, 1 lần chạy, từ máy Windows cá nhân. Không phải dữ liệu người dùng thật."
+
+live_technical_audit:
+  https_redirects: "http→https 301; www→non-www 301; OK"
+  compression: brotli
+  html_cache: "cf-cache-status DYNAMIC, không Cache-Control trên HTML (guest)"
+  robots_txt: "Allow /, chặn /api/account/, /api/orders/, ?sort=/?min=/?max=; có Sitemap: – OK"
+  sitemap: "index → sitemap-pages.xml (trang chủ, 8 trang thông tin, danh mục) + sitemap-products-N.xml (SP còn hàng, lastmod=updated_at). LỖI: lastmod của index luôn = hôm nay; sitemap-pages không có lastmod"
+  llms_txt: "Có, 4.2 KB, mô tả + chính sách + danh mục. LỖI: ghi '0 thương hiệu' và mục 'Thương hiệu nổi bật' rỗng"
+  homepage: "title/desc/canonical/robots/OG/WebSite+Organization+MerchantReturnPolicy+ItemList JSON-LD; 1 H1; 45 ảnh đều có alt. LỖI: meta nói 16.441 SP (gồm hết hàng/đã gỡ) trong khi Giới thiệu/FAQ/llms nói 10.331"
+  product_page: "title/desc(≤160)/canonical/OG product price; Product JSON-LD: Offer + priceValidUntil + shippingDetails + hasMerchantReturnPolicy + BreadcrumbList; 1 H1. THIẾU: brand (catalog không có dữ liệu brand), image chỉ 1 ảnh dù có thư viện, không aggregateRating (đúng – không bịa)"
+  category_page: "canonical tự trỏ, rel prev/next, CollectionPage+BreadcrumbList+ItemList, H1 riêng, trang 2+ có tiêu đề/H1 '– Trang N'. Meta description là mẫu chung, không có số lượng/giá từ"
+  brand_page: "noindex,follow vì catalog có 0 thương hiệu (không có SP) – đúng, nhưng đồng nghĩa cụm 'thương hiệu' chưa có trang nào index"
+  search_filter_pages: "noindex,follow – đúng"
+  info_pages: "8 trang: AboutPage/ContactPage/FAQPage(12 câu, FAQPage JSON-LD)… canonical, H1. Organization thiếu address/telephone/legalName (chưa cấu hình trong admin)"
+  not_found: "404 thật với danh mục gợi ý – OK"
+  hreflang: "Không có (site 1 ngôn ngữ) – không cần"
+  google_site_verification_meta: "KHÔNG có trong <head> → cấu hình admin đang trống"
+
+website_os_engine:
+  version: 1.2.0
+  gate: auto → bootstrap, k0, dpre, d0
+  result: FAIL (exit 2)
+  reason: "Thiếu toàn bộ artifact K0 (keyword-universe.csv… k0-decision-record.yml), D-Pre, D0 cho site đang chạy"
+  outputs: .website-os/out/
+  seo_alpha_verifier: "PASS (scripts/verify-seo-alpha-contract.py --project-root .) – cần PYTHONUTF8=1 trên Windows"

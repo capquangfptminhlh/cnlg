@@ -200,7 +200,8 @@ function renderProductPage(req, product, detail, config, extra = {}) {
       category: extra.category,
       reviews: extra.reviews,
       shippingFee: extra.shippingFee,
-      selectedVariant: extra.selectedVariant
+      selectedVariant: extra.selectedVariant,
+      gallery: detail?.gallery
     }),
     pages.breadcrumbLd(base, crumbs)
   ]);
@@ -311,12 +312,13 @@ const urlset = rows => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="h
 const day = v => String(v || new Date().toISOString()).slice(0, 10);
 
 /** /sitemap.xml = chỉ mục: trang (chủ, danh mục, thương hiệu) + SP chia nhiều tệp */
-function sitemapIndexXml(req, productCount) {
+/** lastmod: ngày cập nhật SP gần nhất (ISO) – không truyền thì bỏ hẳn thẻ, không ghi ngày hôm nay giả. */
+function sitemapIndexXml(req, productCount, lastmod = '') {
   const base = baseUrl(req);
-  const today = day();
+  const mod = lastmod ? `<lastmod>${day(lastmod)}</lastmod>` : '';
   const files = ['/sitemap-pages.xml'];
   for (let i = 1; i <= Math.max(1, Math.ceil(productCount / SITEMAP_CHUNK)); i++) files.push(`/sitemap-products-${i}.xml`);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${files.map(f => `  <sitemap><loc>${xmlEsc(base + f)}</loc><lastmod>${today}</lastmod></sitemap>`).join('\n')}\n</sitemapindex>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${files.map(f => `  <sitemap><loc>${xmlEsc(base + f)}</loc>${mod}</sitemap>`).join('\n')}\n</sitemapindex>\n`;
 }
 
 function sitemapPagesXml(req, categories, brands, infoPaths = []) {

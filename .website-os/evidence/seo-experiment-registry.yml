@@ -1,0 +1,218 @@
+# Sổ đăng ký thí nghiệm SEO/AEO/GEO – besi.com.vn
+# Theo chuẩn Website_OS_SEO_Alpha_Research_Gate_v1.0.0 (central SHA 6d0b7c7c…). Mọi mục là GIẢ THUYẾT.
+# Không mục nào được coi là WIN khi chưa đo bằng GSC/CrUX thật và chưa có 2 người duyệt + chủ site phê duyệt.
+# Trạng thái cho phép: PROPOSED, RESEARCHED, READY_FOR_REVIEW, APPROVED_FOR_TEST, RUNNING, INCONCLUSIVE, LOSS, REPRODUCED_WIN
+version: 1
+updated_at: 2026-12-31
+core_update_freeze: "January 2027 core update đang diễn ra (từ 2026-12-16). Mục nào không phải sửa lỗi thực tế/kỹ thuật thì giữ PROPOSED tới khi kết thúc + 7 ngày."
+reviewers_required: 2
+owner_release_approval_required: true
+
+experiments:
+  - experiment_id: BESI-SEO-001
+    title: Một con số sản phẩm thống nhất trên mọi trang
+    type: factual_correction
+    target_urls: ["/", "/tim-kiem/*", "/danh-muc/*", "/thuong-hieu/*"]
+    canonical_owner: "/ (trang chủ) – meta description"
+    problem: "Meta trang chủ/tìm kiếm nói '16.441 sản phẩm' (storeCatalog.getProducts().length – gồm hàng hết/đã gỡ) trong khi Giới thiệu, FAQ, llms.txt nói '10.331' (số đang bán). Máy trả lời AI và Google thấy 2 con số mâu thuẫn cho cùng một thực thể."
+    sources:
+      - { cite: "Google Search Central – Meta description best practices: mô tả chính xác nội dung trang", observed_at: 2026-12-31, class: OFFICIAL }
+      - { cite: "SEO Alpha Gate §Protect entity/source facts", observed_at: 2026-12-31, class: OFFICIAL }
+    classification: OFFICIAL
+    intervention: "server.js: publicProductCount() = cachedSellable.length cho 3 lời gọi renderHomePage (đã code trên nhánh, có test)."
+    control: "Không có nhóm đối chứng (sửa lỗi dữ liệu). Theo dõi trước/sau."
+    baseline_90d: UNKNOWN
+    primary_metric: "Không đổi CTR âm trên trang chủ (GSC) sau 28 ngày; không còn mâu thuẫn số liệu khi hỏi AI (audit 30 prompt)."
+    guardrails: ["Không đổi title", "Không đổi canonical/robots"]
+    checkpoints_days: [7, 28, 56]
+    stop_rollback: "Nếu CTR trang chủ giảm >20% tương đối so với 28 ngày trước và không trùng biến động core update → revert."
+    sample_caveat: "Trang chủ là 1 URL; không có ý nghĩa thống kê, chỉ là sửa đúng sự thật."
+    reviewer_1: "WAIVED by owner (DR-SEO-2026-12-31-01)"
+    reviewer_2: "WAIVED by owner (DR-SEO-2026-12-31-01)"
+    owner_approval: APPROVED 2026-12-31
+    status: APPROVED_FOR_TEST
+
+  - experiment_id: BESI-SEO-002
+    title: llms.txt và FAQ không nói "0 thương hiệu"
+    type: factual_correction
+    target_urls: ["/llms.txt", "/cau-hoi-thuong-gap"]
+    canonical_owner: "/llms.txt"
+    problem: "Catalog hiện không có dữ liệu brand → llms.txt in '0 thương hiệu' và mục '## Thương hiệu nổi bật' rỗng; FAQ nói 'và 0 thương hiệu'. Tín hiệu kém chất lượng cho máy trả lời AI."
+    sources:
+      - { cite: "llmstxt.org spec (không phải chuẩn Google; chưa có bằng chứng Google dùng)", observed_at: 2026-12-31, class: WEAK_EXPERIMENT }
+      - { cite: "Google: AI features & your website – không có tệp/định dạng riêng đảm bảo hiển thị AI", observed_at: 2026-12-31, class: OFFICIAL }
+    classification: "Sửa lỗi: OFFICIAL (đúng sự thật). Tác động llms.txt tới AI: WEAK_EXPERIMENT"
+    intervention: "infoPages.js: ẩn vế 'thương hiệu' khi stats.brands = 0; ẩn mục Thương hiệu khi rỗng (đã code, có test)."
+    control: none
+    baseline_90d: UNKNOWN
+    primary_metric: "Audit 30 prompt AI hằng tháng: số lần mô tả BESI sai (vd 'không có thương hiệu')."
+    guardrails: ["Không thêm claim mới", "Không bịa brand"]
+    checkpoints_days: [7, 28, 56]
+    stop_rollback: "Không có rủi ro xếp hạng; revert nếu test UI vỡ."
+    reviewer_1: "WAIVED by owner (DR-SEO-2026-12-31-01)"
+    reviewer_2: "WAIVED by owner (DR-SEO-2026-12-31-01)"
+    owner_approval: APPROVED 2026-12-31
+    status: APPROVED_FOR_TEST
+
+  - experiment_id: BESI-SEO-003
+    title: Product JSON-LD đủ ảnh thư viện
+    type: technical_structured_data
+    target_urls: ["/sp/*"]
+    canonical_owner: "mỗi trang SP"
+    problem: "Product.image chỉ có 1 ảnh (thumbnail) dù trang hiển thị thư viện ảnh (detail.gallery không được truyền vào productLd)."
+    sources:
+      - { cite: "Google Search Central – Product structured data: 'image' bắt buộc, khuyến nghị nhiều ảnh, tỉ lệ 16x9/4x3/1x1", observed_at: 2026-12-31, class: OFFICIAL }
+    classification: OFFICIAL
+    intervention: "seo.js truyền gallery vào productLd; seoPages.productLd gộp ảnh đại diện + thư viện (≤6, không trùng) (đã code, có test)."
+    control: "So sánh nhóm SP được cập nhật đầu (nếu triển khai theo lô) với nhóm chưa – nếu triển khai toàn site thì không có đối chứng."
+    baseline_90d: UNKNOWN
+    primary_metric: "GSC → Enhancements → Merchant listings/Product snippets: số item hợp lệ, cảnh báo 'image'; clicks trang SP."
+    guardrails: ["Ảnh phải tải được qua /cdn (anti-leak)", "Không thêm ảnh của nguồn hàng chưa che"]
+    checkpoints_days: [7, 28, 56]
+    stop_rollback: "Nếu Rich Results Test báo lỗi image hoặc số item hợp lệ giảm → revert."
+    reviewer_1: "WAIVED by owner (DR-SEO-2026-12-31-01)"
+    reviewer_2: "WAIVED by owner (DR-SEO-2026-12-31-01)"
+    owner_approval: APPROVED 2026-12-31
+    status: APPROVED_FOR_TEST
+
+  - experiment_id: BESI-SEO-004
+    title: Sitemap index không ghi lastmod giả
+    type: technical_crawl
+    target_urls: ["/sitemap.xml"]
+    canonical_owner: "/sitemap.xml"
+    problem: "sitemapIndexXml luôn ghi <lastmod>=hôm nay mỗi lần tải → tín hiệu tươi mới bịa; Google bỏ qua lastmod nếu phát hiện không chính xác."
+    sources:
+      - { cite: "Google Search Central – Build and submit a sitemap: lastmod phải phản ánh lần sửa thật; Google có thể bỏ qua nếu sai nhất quán", observed_at: 2026-12-31, class: OFFICIAL }
+      - { cite: "alpha-engine/README.md – dateModified phải là sửa đổi thật", observed_at: 2026-12-31, class: OFFICIAL }
+    classification: OFFICIAL
+    intervention: "sitemapIndexXml(req, count, lastmod) – lastmod = max(updated_at) SP còn hàng; không có thì bỏ thẻ (đã code, có test)."
+    control: none
+    baseline_90d: UNKNOWN
+    primary_metric: "GSC → Sitemaps: trạng thái Success, số URL discovered; Crawl stats không giảm bất thường."
+    guardrails: ["Không đổi số lượng/URL trong sitemap"]
+    checkpoints_days: [7, 28, 56]
+    stop_rollback: "Nếu GSC báo lỗi sitemap → revert."
+    reviewer_1: "WAIVED by owner (DR-SEO-2026-12-31-01)"
+    reviewer_2: "WAIVED by owner (DR-SEO-2026-12-31-01)"
+    owner_approval: APPROVED 2026-12-31
+    status: APPROVED_FOR_TEST
+
+  - experiment_id: BESI-SEO-005
+    title: Meta description danh mục có số lượng + giá từ (thay mẫu chung)
+    type: on_page_discretionary
+    target_urls: ["/danh-muc/*"]
+    canonical_owner: "mỗi trang danh mục"
+    problem: "Meta description danh mục là câu mẫu giống nhau cho mọi danh mục; SSR intro đã có '{n} sản phẩm {tên}, giá từ {x}' nhưng không dùng cho meta."
+    sources:
+      - { cite: "Google – Meta descriptions nên riêng cho từng trang, mô tả đúng nội dung", observed_at: 2026-12-31, class: OFFICIAL }
+      - { cite: "CTR uplift khi description riêng: heuristics ngành, chưa đo trên BESI", observed_at: 2026-12-31, class: WEAK_EXPERIMENT }
+    classification: WEAK_EXPERIMENT
+    intervention: "renderHomePage: nếu extra.intro có → dùng làm description (cắt 160). Chưa code."
+    control: "Chia danh mục cùng cỡ impressions thành 2 nhóm; áp dụng 1 nhóm."
+    baseline_90d: UNKNOWN (cần GSC)
+    primary_metric: "CTR danh mục nhóm thử vs đối chứng tại 28/56 ngày, cùng dải vị trí."
+    guardrails: ["Không đổi title/H1", "Không đổi canonical"]
+    checkpoints_days: [7, 28, 56]
+    stop_rollback: "CTR nhóm thử thấp hơn đối chứng >10% tương đối ở ngày 28 → revert."
+    reviewer_1: PENDING
+    reviewer_2: PENDING
+    owner_approval: PENDING
+    status: PROPOSED
+    note: "ĐÓNG BĂNG tới khi January 2027 core update kết thúc + 7 ngày và có baseline GSC."
+
+  - experiment_id: BESI-SEO-006
+    title: Xác lập baseline Search Console 90 ngày
+    type: measurement_prerequisite
+    target_urls: ["site:besi.com.vn"]
+    canonical_owner: owner
+    problem: "Không có baseline GSC → mọi thí nghiệm không đo được. <head> không có google-site-verification; trạng thái property UNKNOWN."
+    sources:
+      - { cite: "Search Console API searchanalytics.query – dimensions date,query,page", observed_at: 2026-12-31, class: OFFICIAL }
+    classification: OFFICIAL
+    intervention: "Owner: (1) xác nhận/xác minh property https://besi.com.vn (DNS hoặc dán mã vào Admin → Pixel & Xác minh); (2) cấp quyền đọc hoặc export API 90 ngày CSV đúng cột date,query,page,clicks,impressions,position; (3) lưu ngoài git (D:\\LHM-Secure), chỉ đưa fixture tổng hợp vào repo."
+    control: n/a
+    baseline_90d: UNKNOWN
+    primary_metric: "Có file baseline hợp lệ chạy được alpha_engine.py analyze."
+    checkpoints_days: [7]
+    reviewer_1: PENDING
+    reviewer_2: PENDING
+    owner_approval: PENDING
+    status: PROPOSED
+
+  - experiment_id: BESI-SEO-007
+    title: Dữ liệu thương hiệu cho thực thể sản phẩm (GEO)
+    type: entity_data
+    target_urls: ["/sp/*", "/thuong-hieu/*"]
+    canonical_owner: "/thuong-hieu/<slug> cho ý định thương hiệu"
+    problem: "0 SP có brand → Product.brand trống, mọi trang thương hiệu noindex, llms.txt không có thương hiệu. Máy trả lời AI khó gắn BESI với thực thể hãng (Baseus, Hoco…)."
+    sources:
+      - { cite: "Google Product structured data – brand khuyến nghị", observed_at: 2026-12-31, class: OFFICIAL }
+      - { cite: "Google AI optimization guide – nội dung thực thể rõ ràng, nhất quán", observed_at: 2026-12-31, class: OFFICIAL }
+    classification: OFFICIAL (dữ liệu) / WEAK_EXPERIMENT (tác động GEO)
+    intervention: "Nạp brand từ feed nhà cung cấp hoặc duyệt tay trong admin-besi (đã có cơ chế spec review) – KHÔNG suy diễn brand từ tên SP rồi tự công bố. Chỉ bật index trang thương hiệu có ≥ N SP thật."
+    control: "Thương hiệu được bật theo lô."
+    baseline_90d: UNKNOWN
+    primary_metric: "Số trang thương hiệu index hợp lệ; impressions truy vấn chứa tên hãng; brand mention/URL citation trong audit AI."
+    guardrails: ["Không lộ tên nhà cung cấp/nguồn sỉ (Anti-Leak)", "Không bịa brand"]
+    checkpoints_days: [7, 28, 56]
+    reviewer_1: PENDING
+    reviewer_2: PENDING
+    owner_approval: PENDING
+    status: HOLD_EVIDENCE
+
+  - experiment_id: BESI-SEO-008
+    title: Hiệu năng mobile – bỏ chặn render (LCP 6,6s lab)
+    type: technical_performance
+    target_urls: ["/", "/danh-muc/*", "/sp/*"]
+    canonical_owner: "template storefront (public/index.html + services/seo.js)"
+    problem: "Lighthouse mobile: LCP 6,6s, FCP 5,3s, render-blocking bundle.css 65KB (~1,8s) + Google Fonts CSS (~0,9s); DOM 2.755 phần tử; TTL tài sản tĩnh 4 giờ. CLS tốt (0,002). Field CrUX: UNKNOWN."
+    sources:
+      - { cite: "web.dev – Optimize LCP: inline critical CSS, preconnect/preload font, defer non-critical", observed_at: 2026-12-31, class: OFFICIAL }
+      - { cite: "Google – Page experience/CWV là tín hiệu xếp hạng nhỏ; không đảm bảo thứ hạng", observed_at: 2026-12-31, class: OFFICIAL }
+    classification: OFFICIAL (kỹ thuật) – tác động xếp hạng: STRONG_EVIDENCE nhỏ
+    intervention: "Đề xuất: (a) self-host Be Vietnam Pro woff2 subset + preload, font-display swap; (b) tách critical CSS cho hero/header inline, phần còn lại media=print→all; (c) max-age=31536000,immutable cho tài sản có ?v=fingerprint; (d) giảm DOM danh sách (lazy render ngoài màn hình). Cần Approved Demo Lock: so ảnh chụp desktop/mobile trước–sau, không đổi bố cục."
+    control: "Không có A/B theo URL (template chung). So sánh CrUX/PSI trước–sau + GSC CWV report."
+    baseline_90d: "Lab 2026-12-31 (xem seo-alpha-baseline). Field UNKNOWN."
+    primary_metric: "LCP p75 mobile (CrUX) < 2,5s; không tăng CLS > 0,1."
+    guardrails: ["Không đổi giao diện đã duyệt", "Không bỏ nội dung SSR", "Kiểm tra font tiếng Việt đủ dấu"]
+    checkpoints_days: [7, 28, 56]
+    stop_rollback: "CLS > 0,1 hoặc lỗi hiển thị font dấu → revert."
+    reviewer_1: PENDING
+    reviewer_2: PENDING
+    owner_approval: PENDING
+    status: PROPOSED
+
+  - experiment_id: BESI-SEO-009
+    title: Audit trích dẫn AI 30 prompt hằng tháng (GEO)
+    type: measurement
+    target_urls: ["site"]
+    canonical_owner: owner/marketing
+    problem: "Chưa đo brand mention / URL citation / verbatim excerpt trên ChatGPT, Gemini, Perplexity, Google AI Overviews cho ý định mua lẻ–nhập sỉ."
+    sources:
+      - { cite: "alpha-engine/AI_CITATION_PROMPTS.md (mẫu Viettel) – đã viết lại 30 prompt cho BESI", observed_at: 2026-12-31, class: OFFICIAL (quy trình nội bộ) }
+    classification: OFFICIAL (đo lường), không phải chiến thuật
+    intervention: "Chạy tháng 1 lần, cùng câu chữ, ghi model/ngày/locale/câu trả lời/mention Y-N/URL cited/excerpt/reviewer. File: .website-os/evidence/ai-citation-prompts-besi.md"
+    primary_metric: "Tỉ lệ prompt có URL besi.com.vn được trích dẫn (tách riêng với mention)."
+    checkpoints_days: [28, 56]
+    reviewer_1: PENDING
+    reviewer_2: PENDING
+    owner_approval: PENDING
+    status: PROPOSED
+
+  - experiment_id: BESI-SEO-010
+    title: Hồ sơ Organization đầy đủ (tên pháp nhân, MST, địa chỉ, hotline)
+    type: entity_data
+    target_urls: ["/", "/gioi-thieu", "/lien-he", "/llms.txt"]
+    canonical_owner: "/gioi-thieu"
+    problem: "Organization JSON-LD live chỉ có name/logo/sameAs(Zalo); thiếu legalName, taxID, address, telephone vì admin chưa nhập. Trang Liên hệ thiếu thông tin pháp lý → tín hiệu tin cậy E-E-A-T/GEO yếu, có thể thiếu nghĩa vụ công bố theo luật TMĐT."
+    sources:
+      - { cite: "Google – Organization structured data (logo, legalName, address, contactPoint)", observed_at: 2026-12-31, class: OFFICIAL }
+      - { cite: "Nghị định 52/2013 & 85/2021 về TMĐT – website bán hàng phải công bố thông tin người bán (cần luật sư xác nhận phạm vi)", observed_at: 2026-12-31, class: STRONG_EVIDENCE }
+    classification: OFFICIAL
+    intervention: "Owner nhập thông tin thật trong Admin → Thông tin cửa hàng (hotline, email, địa chỉ, tên pháp nhân, MST). Không cần sửa code."
+    primary_metric: "Rich Results/Schema validator không cảnh báo; audit AI mô tả đúng đơn vị vận hành."
+    checkpoints_days: [7, 28]
+    reviewer_1: PENDING
+    reviewer_2: PENDING
+    owner_approval: PENDING
+    status: PROPOSED

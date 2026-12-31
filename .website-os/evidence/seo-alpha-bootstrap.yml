@@ -1,0 +1,32 @@
+# SEO Alpha read attestation for capquangfptminhlh/cnlg (besi.com.vn).
+# Generated from a real read of the central files at the commit below; refresh before each SEO run (max age 24h).
+central_source_repo: capquangfptminhlh/seo-web
+central_source_ref: main
+central_source_commit_sha: 6d0b7c7c4d8458746f552704ce8d6fe517d9c847
+central_local_checkout: D:/CodexCaches/seo-web
+manifest_version: 1.4.0
+manifest_sha256: ef428242f5b33fc9ee79ad2ea31b7436290d2aa827f5d2d01d5b9efeed97d51a
+observed_at: 2026-12-31T02:23:49Z
+seo_alpha_standard_sha256: 90b44960e08a8dbd8815456a045d9acfc6113178d1f1b2b17a6eae8c9eabf6f7
+seo_alpha_policy_sha256: 15705e072f055be421909fc3965dbddb744b3c61105f93fcce30eea12de5ae47
+mandatory_read_order_complete: true
+files_read:
+  - AGENTS.md
+  - agent-policy.yml
+  - README.md
+  - standards/Website_OS_Universal_Project_Bootstrap_v1.0.0.md
+  - standards/Website_OS_Enforcement_Engine_v1.0.0.md
+  - standards/Website_OS_Keyword_Intelligence_Gate_v1.0.0.md
+  - standards/Website_OS_Full_Scope_Launch_Completeness_Gate_v1.0.0.md
+  - governance/full-scope-launch-policy.yml
+  - standards/Website_OS_Current_UIUX_Intelligence_Update_v1.0.0.md
+  - standards/Website_OS_UIUX_Structural_Diversity_Engine_v1.0.1.md
+  - standards/Website_OS_Approved_Demo_Lock_Rule_v1.0.0.md
+  - standards/Website_OS_SEO_Alpha_Research_Gate_v1.0.0.md
+  - governance/seo-alpha-policy.yml
+  - alpha-engine/README.md
+  - alpha-engine/lab/README.md
+  - engine/policy.yml
+  - scripts/verify-seo-alpha-contract.py
+seo_alpha_status: PASS
+notes: "Bootstrap + SEO Alpha reading PASS only. Research-only lane: findings are PROPOSED experiments; no production SEO change ships from this attestation without two human reviewers and owner approval."

@@ -198,6 +198,8 @@ const ssrPage = req => Math.min(500, Math.max(1, parseInt(req.query.page, 10) ||
 // Có tham số lọc/sắp xếp (không phải ?page=) → trang trùng nội dung: không cho lập chỉ mục
 const TRACKING_PARAM = /^(utm_[a-z_]+|fbclid|gclid|gbraid|wbraid|msclkid|zarsrc|_gl|mc_cid|mc_eid|srsltid|igshid|ttclid|ref)$/i;
 const hasFilterQuery = req => Object.keys(req.query || {}).some(k => k !== 'page' && !TRACKING_PARAM.test(k));
+/** Số SP công bố trên meta trang chủ / tìm kiếm / danh sách = số SP đang bán (cùng con số với Giới thiệu, FAQ, llms.txt). */
+function publicProductCount() { ensureCatalogCaches(); return cachedSellable.length; }
 /** Trang 404 thật (Google bỏ URL cũ nhanh), có ô tìm kiếm + danh mục phổ biến để khách không thoát. */
 function sendNotFound(req, res, { product = false } = {}) {
   let categories = [];
@@ -223,7 +225,7 @@ app.get('/', (req, res) => {
   const homeSeed = catalogRotation.defaultSlotSeed();
   const rawHome = catalogRotation.sliceHomeCatalog(cachedDefaultInStock, cachedDefaultOutOfStock, 0, SSR_PER_PAGE, homeSeed);
   const items = guestPrice(rawHome);
-  res.type('html').send(seo.renderHomePage(req, readConfig(), storeCatalog.getProducts().length, {
+  res.type('html').send(seo.renderHomePage(req, readConfig(), publicProductCount(), {
     noBrands: !cachedBrandsList.length,
     // Link cũ /?q=…&brand=…: giữ canonical như cũ nhưng không lập chỉ mục (trùng trang tìm kiếm)
     canonicalPath: hasFilterQuery(req) ? undefined : '/',
@@ -272,7 +274,7 @@ app.get(/^\/(?:(?:danh-muc|thuong-hieu|tim-kiem)\/[^/]{1,120}\/?){1,3}$/, (req, 
     extra.robots = 'noindex, follow';
     extra.canonicalPath = req.path;
     if (q) extra.headHtml = seoPages.listingHeadHtml({ path: req.path, crumbs: [{ name: 'Trang chủ', url: '/' }, { name: `Tìm "${q}"` }], h1: `Kết quả tìm kiếm "${q}"` });
-    return res.type('html').send(seo.renderHomePage(req, readConfig(), storeCatalog.getProducts().length, extra));
+    return res.type('html').send(seo.renderHomePage(req, readConfig(), publicProductCount(), extra));
   }
 
   let list;
@@ -319,7 +321,7 @@ app.get(/^\/(?:(?:danh-muc|thuong-hieu|tim-kiem)\/[^/]{1,120}\/?){1,3}$/, (req, 
     seoPages.breadcrumbLd(base, crumbs),
     seoPages.itemListLd(base, items, (page - 1) * SSR_PER_PAGE)
   ]);
-  res.type('html').send(seo.renderHomePage(req, readConfig(), storeCatalog.getProducts().length, extra));
+  res.type('html').send(seo.renderHomePage(req, readConfig(), publicProductCount(), extra));
 });
 
 // ───────── Trang thông tin & chính sách (giai đoạn 2 – AEO/GEO) + /llms.txt cho AI ─────────
@@ -766,7 +768,9 @@ app.get('/bundle.css', (req, res) => {
 
 // Sitemap: chỉ mục → trang (chủ, danh mục, thương hiệu) + SP còn hàng (bài cha sau gộp phân loại), 5.000 link/tệp
 const sitemapProducts = () => { ensureCatalogCaches(); return cachedSellable.filter(p => p.in_stock !== false); };
-app.get('/sitemap.xml', (req, res) => res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(seo.sitemapIndexXml(req, sitemapProducts().length)));
+// lastmod của chỉ mục = lần cập nhật SP gần nhất thật sự (không ghi 'hôm nay' mỗi lần tải – Google bỏ qua lastmod bịa)
+const latestProductUpdate = list => list.reduce((m, p) => (p.updated_at && String(p.updated_at) > m ? String(p.updated_at) : m), '');
+app.get('/sitemap.xml', (req, res) => { const list = sitemapProducts(); res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(seo.sitemapIndexXml(req, list.length, latestProductUpdate(list))); });
 app.get('/sitemap-pages.xml', (req, res) => {
   ensureCatalogCaches();
   res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(seo.sitemapPagesXml(req,

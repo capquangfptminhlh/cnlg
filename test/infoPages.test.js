@@ -88,3 +88,19 @@ test('hỏi đáp nhanh trên trang SP: bảo hành của chính SP + link chín
   assert.match(html, /href="\/chinh-sach-doi-tra"/);
   assert.match(html, /7 ngày/);
 });
+
+test('catalog chưa có dữ liệu thương hiệu → FAQ và llms.txt không nói "0 thương hiệu", không có mục Thương hiệu rỗng', () => {
+  const noBrand = { products: 10331, categories: 79, brands: 0 };
+  const faq = info.renderInfoPage({ slug: 'cau-hoi-thuong-gap', base, cfg: {}, stats: noBrand });
+  assert.match(faq, /10\.331 sản phẩm thuộc 79 danh mục, giá/);
+  assert.doesNotMatch(faq, /0 thương hiệu/);
+  const llms = info.llmsTxt({ base, cfg: {}, stats: noBrand, categories: [{ id: 1, name: 'Điện thoại & phụ kiện', product_count: 2596 }], brands: [] });
+  assert.doesNotMatch(llms, /0 thương hiệu|## Thương hiệu nổi bật/);
+  assert.match(llms, /79 danh mục\. Mua lẻ/);
+  assert.match(llms, /## Danh mục chính\n- \[Điện thoại & phụ kiện\]/);
+  assert.match(llms, /## Cấu trúc đường dẫn/);
+  // có thương hiệu thì vẫn hiện như cũ
+  const withBrand = info.llmsTxt({ base, cfg: {}, stats, categories: [], brands: [{ name: 'Baseus' }] });
+  assert.match(withBrand, /240 thương hiệu/);
+  assert.match(withBrand, /## Thương hiệu nổi bật\n- \[Baseus\]/);
+});
