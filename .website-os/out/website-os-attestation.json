@@ -1,0 +1,15 @@
+{
+  "schema": "website-os-attestation/v1",
+  "status": "FAIL",
+  "generated_at": "2026-12-31T02:27:29.337083+00:00",
+  "governance_source_sha": "6d0b7c7c4d8458746f552704ce8d6fe517d9c847",
+  "policy_fingerprint_sha256": "e95160146c7c4c257432af2a0c812c4e07dfd410f17a976e78d6a8e792f5a1d7",
+  "evidence_fingerprint_sha256": "fe6121b51f12d8d9d7fc3e45580e549f2f6f88f716fa36db6a38072a110e17d3",
+  "previous_attestation_sha256": null,
+  "executed_gates": [
+    "bootstrap",
+    "k0",
+    "dpre",
+    "d0"
+  ]
+}

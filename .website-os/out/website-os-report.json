@@ -1,0 +1,321 @@
+{
+  "engine": "Website OS Enforcement Engine",
+  "engine_version": "1.2.0",
+  "status": "FAIL",
+  "generated_at": "2026-12-31T02:27:29.337083+00:00",
+  "project_root": "D:\\cnlg",
+  "evidence_dir": "D:\\cnlg\\.website-os\\evidence",
+  "governance_source_sha": "6d0b7c7c4d8458746f552704ce8d6fe517d9c847",
+  "executed_gates": [
+    "bootstrap",
+    "k0",
+    "dpre",
+    "d0"
+  ],
+  "policy_fingerprint_sha256": "e95160146c7c4c257432af2a0c812c4e07dfd410f17a976e78d6a8e792f5a1d7",
+  "evidence_fingerprint_sha256": "fe6121b51f12d8d9d7fc3e45580e549f2f6f88f716fa36db6a38072a110e17d3",
+  "governance_files_sha256": {
+    "governance:AGENTS.md": "f3def57fdf5a852ae4814efa6b4fe4946425aca14e45681b05f5bdd4caf0da1f",
+    "governance:agent-policy.yml": "744c25ef91418fced5eb6c051bd885263235cdb02717abbcaa9c3e5b2c09c671",
+    "governance:README.md": "a257087b54c3d2a618a8e220b3205bd1f02461dbdea4f15f3f82d912dff647fa",
+    "governance:standards\\Website_OS_Universal_Project_Bootstrap_v1.0.0.md": "2958d75c6fa4d30cb26e6b0dfedff6517fbb39ddc70fb0cba1fe311ec1cdcd21",
+    "governance:standards\\Website_OS_Enforcement_Engine_v1.0.0.md": "2f049f59670fb65ac67f91ea60ca514689a1212657417059d1367985ea2c35df",
+    "governance:standards\\Website_OS_Keyword_Intelligence_Gate_v1.0.0.md": "2d433c5e6a832ebd3e67c8613c5d86abfcb52d9d3d6299d9c568d3970a5a4a9b",
+    "governance:standards\\Website_OS_Full_Scope_Launch_Completeness_Gate_v1.0.0.md": "2a44b28265ba44821796043892279056e5fb98c8fb85b0de6903ac504b987532",
+    "governance:governance\\full-scope-launch-policy.yml": "ea8e2b4d8bbe65379ecd80cd8f290fbbe5f357ca9c6c9ce923d99cc4d8e40a37",
+    "governance:standards\\Website_OS_Current_UIUX_Intelligence_Update_v1.0.0.md": "d77d8d7f69045555d4865d0abc6080b79708192352a1735bf0151b0d3f3cd4ca",
+    "governance:standards\\Website_OS_UIUX_Structural_Diversity_Engine_v1.0.1.md": "e2e966f1cc0674f1881eb862f91b2c0a7bca9f4bd93e50d5c51d869554661bb5",
+    "governance:standards\\Website_OS_Approved_Demo_Lock_Rule_v1.0.0.md": "bacaa2dcc50309d570f3e0a14d902c893f8a89d1c2f756dd0a567e91e5271bb5",
+    "governance:standards\\Website_OS_SEO_Alpha_Research_Gate_v1.0.0.md": "90b44960e08a8dbd8815456a045d9acfc6113178d1f1b2b17a6eae8c9eabf6f7",
+    "governance:governance\\seo-alpha-policy.yml": "15705e072f055be421909fc3965dbddb744b3c61105f93fcce30eea12de5ae47",
+    "governance:alpha-engine\\README.md": "5afd324ad5cfb985748d78598770c38ef368fd8173c729600aa918626037c3be",
+    "governance:engine\\policy.yml": "e7cd60d1e65a658fa712c9d39ef6920f7727ff22fa97a6f1ef15e12ed55b5756"
+  },
+  "evidence_files_sha256": {
+    "AGENTS.md": "a535e6f0042bca26371ae75b2f42731ea18a27670f966fab7e5972cea2881d05",
+    ".website-os.yml": "2aa10d7ef1270c06ca9b8c91969fb47a9c7a280969d7baff86ad698bd5db827b",
+    "governance:governance\\website-os.manifest.yml": "ef428242f5b33fc9ee79ad2ea31b7436290d2aa827f5d2d01d5b9efeed97d51a"
+  },
+  "findings": [
+    {
+      "rule_id": "K0_REQUIRED_ARTIFACT",
+      "gate": "k0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\keyword-universe.csv",
+      "path": ".website-os\\evidence\\keyword-universe.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "K0_REQUIRED_ARTIFACT",
+      "gate": "k0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\keyword-intent-map.csv",
+      "path": ".website-os\\evidence\\keyword-intent-map.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "K0_REQUIRED_ARTIFACT",
+      "gate": "k0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\keyword-cluster-map.csv",
+      "path": ".website-os\\evidence\\keyword-cluster-map.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "K0_REQUIRED_ARTIFACT",
+      "gate": "k0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\url-ownership-map.csv",
+      "path": ".website-os\\evidence\\url-ownership-map.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "K0_REQUIRED_ARTIFACT",
+      "gate": "k0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\serp-evidence.csv",
+      "path": ".website-os\\evidence\\serp-evidence.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "K0_REQUIRED_ARTIFACT",
+      "gate": "k0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\keyword-priority-score.csv",
+      "path": ".website-os\\evidence\\keyword-priority-score.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "K0_REQUIRED_ARTIFACT",
+      "gate": "k0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\entity-topic-map.csv",
+      "path": ".website-os\\evidence\\entity-topic-map.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "K0_REQUIRED_ARTIFACT",
+      "gate": "k0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\cannibalization-register.csv",
+      "path": ".website-os\\evidence\\cannibalization-register.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "K0_REQUIRED_ARTIFACT",
+      "gate": "k0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\project-scope-matrix.csv",
+      "path": ".website-os\\evidence\\project-scope-matrix.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "K0_REQUIRED_ARTIFACT",
+      "gate": "k0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\page-inventory.csv",
+      "path": ".website-os\\evidence\\page-inventory.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "K0_REQUIRED_ARTIFACT",
+      "gate": "k0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\keyword-page-coverage.csv",
+      "path": ".website-os\\evidence\\keyword-page-coverage.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "K0_REQUIRED_ARTIFACT",
+      "gate": "k0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\image-production-plan.csv",
+      "path": ".website-os\\evidence\\image-production-plan.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "K0_REQUIRED_ARTIFACT",
+      "gate": "k0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\launch-scope-decision-record.yml",
+      "path": ".website-os\\evidence\\launch-scope-decision-record.yml",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "K0_REQUIRED_ARTIFACT",
+      "gate": "k0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\k0-decision-record.yml",
+      "path": ".website-os\\evidence\\k0-decision-record.yml",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "DPRE_REQUIRED_ARTIFACT",
+      "gate": "dpre",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\current-uiux-source-log.csv",
+      "path": ".website-os\\evidence\\current-uiux-source-log.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "DPRE_REQUIRED_ARTIFACT",
+      "gate": "dpre",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\current-trend-map.csv",
+      "path": ".website-os\\evidence\\current-trend-map.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "DPRE_REQUIRED_ARTIFACT",
+      "gate": "dpre",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\interaction-intelligence-map.csv",
+      "path": ".website-os\\evidence\\interaction-intelligence-map.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "DPRE_REQUIRED_ARTIFACT",
+      "gate": "dpre",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\typography-intelligence-map.csv",
+      "path": ".website-os\\evidence\\typography-intelligence-map.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "DPRE_REQUIRED_ARTIFACT",
+      "gate": "dpre",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\reference-structure-decomposition.csv",
+      "path": ".website-os\\evidence\\reference-structure-decomposition.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "DPRE_REQUIRED_ARTIFACT",
+      "gate": "dpre",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\anti-sameness-register.csv",
+      "path": ".website-os\\evidence\\anti-sameness-register.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "DPRE_REQUIRED_ARTIFACT",
+      "gate": "dpre",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\future-leap-hypotheses.csv",
+      "path": ".website-os\\evidence\\future-leap-hypotheses.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "DPRE_REQUIRED_ARTIFACT",
+      "gate": "dpre",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\design-history-comparison.csv",
+      "path": ".website-os\\evidence\\design-history-comparison.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "DPRE_REQUIRED_ARTIFACT",
+      "gate": "dpre",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\mobile-composition-map.csv",
+      "path": ".website-os\\evidence\\mobile-composition-map.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "DPRE_REQUIRED_ARTIFACT",
+      "gate": "dpre",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\dpre-decision-record.yml",
+      "path": ".website-os\\evidence\\dpre-decision-record.yml",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "D0_REQUIRED_ARTIFACT",
+      "gate": "d0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\structural-dna-matrix.csv",
+      "path": ".website-os\\evidence\\structural-dna-matrix.csv",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "D0_REQUIRED_ARTIFACT",
+      "gate": "d0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\silhouette-decision-record.yml",
+      "path": ".website-os\\evidence\\silhouette-decision-record.yml",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "D0_REQUIRED_ARTIFACT",
+      "gate": "d0",
+      "level": "error",
+      "message": "Required file missing: .website-os\\evidence\\d0-structural-decision-record.yml",
+      "path": ".website-os\\evidence\\d0-structural-decision-record.yml",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    },
+    {
+      "rule_id": "D0_CANDIDATES_DIR",
+      "gate": "d0",
+      "level": "error",
+      "message": "Structural candidates directory missing",
+      "path": ".website-os\\evidence\\structural-candidates",
+      "line": null,
+      "waived": false,
+      "waiver_reason": null
+    }
+  ]
+}

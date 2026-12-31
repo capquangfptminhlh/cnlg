@@ -71,7 +71,7 @@ function faqItems(info, stats) {
     [`Hàng lỗi hoặc giao sai thì đổi trả thế nào?`, `Trong ${POLICY.returnDays} ngày kể từ khi nhận hàng, nếu sản phẩm lỗi do nhà sản xuất, giao sai mẫu/phân loại, thiếu hàng hoặc hư hỏng do vận chuyển, bạn ${SUPPORT(info)} kèm mã đơn và ảnh/video tình trạng hàng. Cửa hàng chịu phí vận chuyển đổi trả trong các trường hợp này.`],
     ['Không thích sản phẩm nữa có trả được không?', 'Cửa hàng không nhận đổi trả vì đổi ý khi hàng không lỗi. Vì vậy bạn nên kiểm tra kỹ hàng khi nhận (COD).'],
     ['Sản phẩm được bảo hành bao lâu?', 'Thời hạn bảo hành ghi trên trang từng sản phẩm. Khi cần bảo hành, cửa hàng tiếp nhận sản phẩm và làm việc với hãng/kho thay cho bạn.'],
-    ['BESI có bao nhiêu sản phẩm?', `Hiện có ${stats.products.toLocaleString('vi-VN')} sản phẩm thuộc ${stats.categories.toLocaleString('vi-VN')} danh mục và ${stats.brands.toLocaleString('vi-VN')} thương hiệu, giá và tồn kho được cập nhật tự động liên tục.`]
+    ['BESI có bao nhiêu sản phẩm?', `Hiện có ${stats.products.toLocaleString('vi-VN')} sản phẩm thuộc ${stats.categories.toLocaleString('vi-VN')} danh mục${stats.brands > 0 ? ` và ${stats.brands.toLocaleString('vi-VN')} thương hiệu` : ''}, giá và tồn kho được cập nhật tự động liên tục.`]
   ];
 }
 
@@ -383,7 +383,7 @@ function llmsTxt({ base, cfg, stats, categories = [], brands = [] }) {
     .filter(Boolean);
   return `# BESI (besi.com.vn)
 
-> Sàn mua lẻ giá tốt và nhập sỉ tại Việt Nam: ${stats.products.toLocaleString('vi-VN')} sản phẩm từ nhiều tổng kho, ${stats.categories} danh mục, ${stats.brands} thương hiệu. Mua lẻ từ 1 sản phẩm; khách sỉ đã được duyệt xem giá sỉ. Giao toàn quốc, thanh toán khi nhận hàng (COD) hoặc chuyển khoản VietQR, đổi trả ${POLICY.returnDays} ngày khi hàng lỗi/giao sai.
+> Sàn mua lẻ giá tốt và nhập sỉ tại Việt Nam: ${stats.products.toLocaleString('vi-VN')} sản phẩm từ nhiều tổng kho, ${stats.categories} danh mục${stats.brands > 0 ? `, ${stats.brands} thương hiệu` : ''}. Mua lẻ từ 1 sản phẩm; khách sỉ đã được duyệt xem giá sỉ. Giao toàn quốc, thanh toán khi nhận hàng (COD) hoặc chuyển khoản VietQR, đổi trả ${POLICY.returnDays} ngày khi hàng lỗi/giao sai.
 
 Giá trên trang là giá lẻ công khai, cập nhật tự động theo kho. Ngày giao dự kiến và phí vận chuyển hiện ở bước đặt hàng.${i.legalName ? `\n\nĐơn vị vận hành: ${i.legalName}${i.taxId ? ` (MST ${i.taxId})` : ''}.` : ''}
 
@@ -393,10 +393,7 @@ ${contact.length ? `\n## Liên hệ\n${contact.map(c => `- ${c}`).join('\n')}\n`
 ## Danh mục chính
 ${categories.map(c => `- [${c.name}](${base}${pages.categoryPath(c)}): ${Number(c.product_count || 0).toLocaleString('vi-VN')} sản phẩm`).join('\n')}
 
-## Thương hiệu nổi bật
-${brands.map(b => `- [${b.name}](${base}${pages.brandPath(b.name)})`).join('\n')}
-
-## Cấu trúc đường dẫn
+${brands.length ? `## Thương hiệu nổi bật\n${brands.map(b => `- [${b.name}](${base}${pages.brandPath(b.name)})`).join('\n')}\n\n` : ''}## Cấu trúc đường dẫn
 - Sản phẩm: ${base}/sp/<mã>-<tên-không-dấu> (có JSON-LD Product: giá VND, tình trạng, thương hiệu)
 - Danh mục: ${base}/danh-muc/<mã>-<tên-không-dấu>
 - Thương hiệu: ${base}/thuong-hieu/<tên-không-dấu>

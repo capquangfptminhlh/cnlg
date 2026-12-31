@@ -1,0 +1,574 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Website OS Enforcement Engine",
+          "version": "1.2.0",
+          "rules": [
+            {
+              "id": "K0_REQUIRED_ARTIFACT",
+              "shortDescription": {
+                "text": "K0_REQUIRED_ARTIFACT"
+              }
+            },
+            {
+              "id": "DPRE_REQUIRED_ARTIFACT",
+              "shortDescription": {
+                "text": "DPRE_REQUIRED_ARTIFACT"
+              }
+            },
+            {
+              "id": "D0_REQUIRED_ARTIFACT",
+              "shortDescription": {
+                "text": "D0_REQUIRED_ARTIFACT"
+              }
+            },
+            {
+              "id": "D0_CANDIDATES_DIR",
+              "shortDescription": {
+                "text": "D0_CANDIDATES_DIR"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "K0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\keyword-universe.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\keyword-universe.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "K0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\keyword-intent-map.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\keyword-intent-map.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "K0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\keyword-cluster-map.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\keyword-cluster-map.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "K0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\url-ownership-map.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\url-ownership-map.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "K0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\serp-evidence.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\serp-evidence.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "K0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\keyword-priority-score.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\keyword-priority-score.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "K0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\entity-topic-map.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\entity-topic-map.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "K0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\cannibalization-register.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\cannibalization-register.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "K0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\project-scope-matrix.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\project-scope-matrix.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "K0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\page-inventory.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\page-inventory.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "K0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\keyword-page-coverage.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\keyword-page-coverage.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "K0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\image-production-plan.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\image-production-plan.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "K0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\launch-scope-decision-record.yml"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\launch-scope-decision-record.yml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "K0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\k0-decision-record.yml"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\k0-decision-record.yml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "DPRE_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\current-uiux-source-log.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\current-uiux-source-log.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "DPRE_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\current-trend-map.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\current-trend-map.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "DPRE_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\interaction-intelligence-map.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\interaction-intelligence-map.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "DPRE_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\typography-intelligence-map.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\typography-intelligence-map.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "DPRE_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\reference-structure-decomposition.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\reference-structure-decomposition.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "DPRE_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\anti-sameness-register.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\anti-sameness-register.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "DPRE_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\future-leap-hypotheses.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\future-leap-hypotheses.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "DPRE_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\design-history-comparison.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\design-history-comparison.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "DPRE_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\mobile-composition-map.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\mobile-composition-map.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "DPRE_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\dpre-decision-record.yml"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\dpre-decision-record.yml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "D0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\structural-dna-matrix.csv"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\structural-dna-matrix.csv"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "D0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\silhouette-decision-record.yml"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\silhouette-decision-record.yml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "D0_REQUIRED_ARTIFACT",
+          "level": "error",
+          "message": {
+            "text": "Required file missing: .website-os\\evidence\\d0-structural-decision-record.yml"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\d0-structural-decision-record.yml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "D0_CANDIDATES_DIR",
+          "level": "error",
+          "message": {
+            "text": "Structural candidates directory missing"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".website-os\\evidence\\structural-candidates"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -145,13 +145,13 @@ const itemListLd = (base, products, offset = 0) => ({
   itemListElement: products.map((p, i) => ({ '@type': 'ListItem', position: offset + i + 1, url: abs(base, productPath(p)), name: cleanName(p.name) }))
 });
 
-function productLd(base, p, { description, category, reviews, shippingFee = null, selectedVariant = null } = {}) {
+function productLd(base, p, { description, category, reviews, shippingFee = null, selectedVariant = null, gallery = null } = {}) {
   const baseUrlPath = abs(base, productPath(p));
   const url = selectedVariant ? `${baseUrlPath}?variant=${encodeURIComponent(selectedVariant.id)}` : baseUrlPath;
   const variants = Array.isArray(p.variants) && p.variants.length > 1 ? p.variants : [];
   const inStock = selectedVariant ? (p.in_stock !== false && selectedVariant.in_stock !== false) : (p.in_stock !== false);
   const availability = `https://schema.org/${inStock ? 'InStock' : 'OutOfStock'}`;
-  const images = [imageOf(p), ...((p.gallery || []).map(g => maskMediaUrl(g.url || g)))].filter((u, i, a) => u && a.indexOf(u) === i).slice(0, 6).map(u => abs(base, u));
+  const images = [imageOf(p), ...[...(gallery || []), ...(p.gallery || [])].map(g => maskMediaUrl(typeof g === 'string' ? g : g && g.url))].filter((u, i, a) => u && a.indexOf(u) === i).slice(0, 6).map(u => abs(base, u));
   const validUntil = new Date(Date.now() + 30 * 86400e3).toISOString().slice(0, 10);
   const shipDetails = shippingFee != null ? {
     '@type': 'OfferShippingDetails',
