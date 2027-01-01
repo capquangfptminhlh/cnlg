@@ -32,6 +32,20 @@ async function wholesaleFor(productId, variantIds, config, { force = false } = {
   return out;
 }
 
+function fallbackWholesaleOf(product, variantPubPrice, isMain) {
+  const ws = Number(product?.wholesale_price) || 0;
+  if (!(ws > 0)) return null;
+  if (isMain) return ws;
+  const prodPub = Number(product?.public_price) || 0;
+  const varPub = Number(variantPubPrice) || 0;
+  if (!varPub || !prodPub || varPub === prodPub) return ws;
+  if (ws < prodPub) {
+    const scaled = Math.round((ws * varPub) / prodPub);
+    if (scaled > 0 && scaled < varPub) return scaled;
+  }
+  return null;
+}
+
 function priceVariant(product, publicPrice, wholesale, ctx) {
   const r = pricing.computePrice({ id: product.id, category_id: product.category_id, public_price: publicPrice, wholesale }, ctx.rules, ctx.rootMap);
   return { price: r.price, original_price: r.original_price, cost: r.cost, is_wholesale: r.base_used === 'wholesale' };
@@ -44,11 +58,13 @@ async function variantsWithPrices(product, detail, config = scraper.getConfig())
   const ctx = scraper.getPricingContext(config);
   const wholesale = await wholesaleFor(product.id, list.map(v => v.id), config).catch(() => new Map());
   return list.map(v => {
-    // Biến thể chính: dùng giá catalog (đã đồng bộ realtime); biến thể khác: tính từ giá niêm yết của biến thể
+    // Biến thể chính: dùng giá catalog (đã đồng bộ realtime); biến thể khác: ưu tiên giá sỉ live, thiếu thì khôi phục theo giá sỉ đã đồng bộ trước đó
     const isMain = v.id === product.variation_id;
+    const varPub = v.public_price || product.public_price;
+    const fallbackWs = fallbackWholesaleOf(product, varPub, isMain);
     const p = isMain && !wholesale.has(v.id)
       ? { price: product.price, original_price: product.original_price }
-      : priceVariant(product, v.public_price || product.public_price, wholesale.get(v.id) ?? (isMain ? product.wholesale_price : null), ctx);
+      : priceVariant(product, varPub, wholesale.get(v.id) ?? fallbackWs, ctx);
     const rawOriginal = p.original_price && p.original_price > p.price ? p.original_price : null;
     const rawDisc = rawOriginal ? Math.round((1 - p.price / rawOriginal) * 100) : 0;
     const original = rawDisc > 70 ? null : rawOriginal;
@@ -127,7 +143,8 @@ async function checkLine(product, variationId, config = scraper.getConfig()) {
 
     if (item) {
       const pubPrice = Number(item.price_public) || cachedMeta?.public_price || variant?.public_price || product.public_price;
-      const p = priceVariant(product, pubPrice, wh.get(liveVid) ?? null, ctx);
+      const isMain = !liveVid || liveVid === product.variation_id;
+      const p = priceVariant(product, pubPrice, wh.get(liveVid) ?? fallbackWholesaleOf(product, pubPrice, isMain), ctx);
       const inStock = item.in_stock !== false && (variant ? variant.in_stock !== false : true) && product.in_stock !== false;
       return {
         ...base,
@@ -168,12 +185,14 @@ async function checkLine(product, variationId, config = scraper.getConfig()) {
     return { ...base, ok: false, live: true, in_stock: false, message: `"${product.name}${base.variant_name ? ` – ${base.variant_name}` : ''}" hiện tạm ngừng kinh doanh.` };
   } catch (e) {
     // DropBuy không phản hồi: dùng dữ liệu đã đồng bộ gần nhất
-    const p = variant && variant.id !== product.variation_id
-      ? priceVariant(product, variant.public_price || product.public_price, null, ctx)
+    const isMain = !variant || variant.id === product.variation_id;
+    const varPub = variant?.public_price || product.public_price;
+    const p = !isMain
+      ? priceVariant(product, varPub, fallbackWholesaleOf(product, varPub, false), ctx)
       : { price: product.price, original_price: product.original_price, cost: product.dropbuy_cost, is_wholesale: !!product.is_wholesale_price };
     const inStock = product.in_stock !== false && (variant ? variant.in_stock !== false : true);
     return { ...base, ok: inStock, live: false, in_stock: inStock, price: p.price, original_price: p.original_price || null, cost: p.cost, cost_is_wholesale: p.is_wholesale, fs_program_code: product.fs_program_code || null, message: inStock ? null : `"${product.name}" đã hết hàng.` };
   }
 }
 
-module.exports = { variantsWithPrices, checkLine };
+module.exports = { variantsWithPrices, checkLine, fallbackWholesaleOf };

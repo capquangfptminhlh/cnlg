@@ -317,3 +317,47 @@ test('DropBuy mapItem & server xuất is_mall và has_vat chính xác', () => {
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'services', 'dropbuyScraper.js'), 'utf8'), /in_stock_mode/);
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'services', 'dropbuyHealth.js'), 'utf8'), /in_stock_mode/);
 });
+
+test('variants: khi API get-price tạm trống (mất F1), vẫn khôi phục giá sỉ đã đồng bộ trước đó cho cả phân loại và đặt hàng', async () => {
+  const variants = require('../services/variants');
+  const scraper = require('../services/dropbuyScraper');
+  const detailScraper = require('../services/dropbuyDetailScraper');
+  const pricing = require('../services/pricing');
+  const origFetchWs = scraper.fetchWholesalePrices;
+  const origSearch = scraper.searchBySku;
+  const origCtx = scraper.getPricingContext;
+  const origDetail = detailScraper.fetchProductFullDetail;
+  try {
+    const rules = pricing.normalizeRules({ markupPercent: 20, base: 'wholesale', roundTo: 1000, minProfit: 0 });
+    scraper.getPricingContext = () => ({ rules, rootMap: new Map() });
+    scraper.fetchWholesalePrices = async () => new Map();
+    scraper.searchBySku = async () => ({ unique_id: 'v-black', price_public: 790000, in_stock: true });
+    const prod = {
+      id: 140873, sku: 'SKU-1', name: 'Balo Jeep', variation_id: 'v-blue',
+      wholesale_price: 179000, dropbuy_cost: 179000, public_price: 790000,
+      price: 215000, original_price: 790000, in_stock: true, is_wholesale_price: true
+    };
+    const detail = {
+      variations: [
+        { id: 'v-black', sku: 'SKU-BK', name: 'Màu đen', is_default: false, in_stock: true, public_price: 790000 },
+        { id: 'v-blue', sku: 'SKU-BL', name: 'Màu xanh', is_default: true, in_stock: true, public_price: 790000 }
+      ]
+    };
+    detailScraper.fetchProductFullDetail = async () => detail;
+    const cfg = { dropbuy: { cookieHeader: 'x=1' } };
+    const list = await variants.variantsWithPrices(prod, detail, cfg);
+    assert.equal(list.find(v => v.id === 'v-blue').price, 215000);
+    assert.equal(list.find(v => v.id === 'v-black').price, 215000);
+
+    const line = await variants.checkLine(prod, 'v-black', cfg);
+    assert.equal(line.ok, true);
+    assert.equal(line.cost, 179000);
+    assert.equal(line.price, 215000);
+    assert.equal(line.cost_is_wholesale, true);
+  } finally {
+    scraper.fetchWholesalePrices = origFetchWs;
+    scraper.searchBySku = origSearch;
+    scraper.getPricingContext = origCtx;
+    detailScraper.fetchProductFullDetail = origDetail;
+  }
+});
