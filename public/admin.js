@@ -1004,7 +1004,7 @@ async function updateDaemonStatusUI() {
       }
       if (d.enabled === false) {
         if (badge) badge.innerText = 'Quét DropBuy: đang tắt';
-        if (daemonStatusText) daemonStatusText.textContent = `${(d.totalProducts || 0).toLocaleString('vi-VN')} SP · Quét nền DropBuy đang tắt${d.stoppedByWarning ? ' vì DropBuy cảnh báo' : ''}. Giá và tồn kho là dữ liệu đã lưu, chỉ kiểm tra lại khi khách chọn mua.${d.newProducts ? ` Hàng mới: 1 lần/ngày, lượt kế tiếp ${d.price?.nextRun ? new Date(d.price.nextRun).toLocaleString('vi-VN') : 'chưa hẹn'}.` : ''}`;
+        if (daemonStatusText) daemonStatusText.textContent = `${(d.totalProducts || 0).toLocaleString('vi-VN')} SP · Quét nền DropBuy đang tắt${d.stoppedByWarning ? ' vì DropBuy cảnh báo' : ''}. Giá và tồn kho là dữ liệu đã lưu, chỉ kiểm tra lại khi khách chọn mua.${d.newProducts ? ` Hàng mới: 1 lần/ngày, lượt kế tiếp ${d.price?.nextRun ? new Date(d.price.nextRun).toLocaleString('vi-VN') : 'chưa hẹn'}.` : ''}${d.dailyStock ? ` Tồn kho: 1 vòng/ngày, lượt gần nhất ${d.stock?.lastOk ? new Date(d.stock.lastOk).toLocaleString('vi-VN') : 'chưa có'}.` : ''}`;
       } else if (d.wholesale) {
         const at = v => (v ? new Date(v).toLocaleTimeString('vi-VN') : 'chưa có');
         if (badge) badge.innerText = 'Quét DropBuy: 50 SP / 5 phút';

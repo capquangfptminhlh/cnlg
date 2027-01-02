@@ -19,6 +19,8 @@ const stopped = () => stoppedInMemory || fs.existsSync(STOP_FILE);
 const enabled = () => process.env.DROPBUY_BACKGROUND_SYNC === '1' && !stopped();
 /** Chỉ lấy hàng mới: 1 trang (100 SP mới nhất) mỗi ngày, không quét hàng cũ. Bật riêng bằng DROPBUY_NEW_PRODUCTS=1. */
 const newProducts = () => (enabled() || process.env.DROPBUY_NEW_PRODUCTS === '1') && !stopped();
+/** Tồn kho cả kho đúng 1 vòng/ngày, 1 request mỗi giờ (API công khai, không cần đăng nhập). Bật bằng DROPBUY_DAILY_STOCK=1. */
+const dailyStock = () => process.env.DROPBUY_DAILY_STOCK === '1' && !stopped();
 /** Gọi DropBuy khi khách / bot chỉ xem trang: không giới hạn được số lượng nên tắt riêng, kể cả khi bật quét nền. */
 const liveViews = () => process.env.DROPBUY_LIVE_VIEWS === '1' && !stopped();
 
@@ -38,4 +40,4 @@ function inspect(status, message) {
 }
 const onStop = fn => { listener = fn; };
 
-module.exports = { enabled, newProducts, liveViews, stopped, stop, inspect, onStop, OFF_MESSAGE };
+module.exports = { enabled, newProducts, dailyStock, liveViews, stopped, stop, inspect, onStop, OFF_MESSAGE };

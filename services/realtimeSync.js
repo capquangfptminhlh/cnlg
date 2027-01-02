@@ -39,7 +39,7 @@ if (process.env.DROPBUY_API_DIR) {
 
 let ioRef = null;
 const loops = {
-  stock: { name: 'stock', baseMs: WHOLESALE_INTERVAL_MS, timer: null, running: false, failures: 0, lastRun: null, lastOk: null, nextRun: null, lastError: null, lastChanges: 0, lastDurationMs: null },
+  stock: { name: 'stock', baseMs: 60 * 60 * 1000, timer: null, running: false, failures: 0, lastRun: null, lastOk: null, nextRun: null, lastError: null, lastChanges: 0, lastDurationMs: null },
   price: { name: 'price', baseMs: PRICE_INTERVAL_MS, timer: null, running: false, failures: 0, lastRun: null, lastOk: null, nextRun: null, lastError: null, lastChanges: 0, lastDurationMs: null },
   wholesale: { name: 'wholesale', baseMs: WHOLESALE_INTERVAL_MS, timer: null, running: false, failures: 0, lastRun: null, lastOk: null, nextRun: null, lastError: null, lastChanges: 0, lastDurationMs: null }
 };
@@ -171,6 +171,48 @@ async function runPriceSync({ allWholesale = true, maxPages } = {}) {
   });
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const STOCK_BATCH = 700; // 1 request in-stock
+const STOCK_CURSOR_FILE = process.env.DAILY_STOCK_FILE || path.join(__dirname, '..', 'data', 'daily-stock.json');
+
+/** Tồn kho 1 vòng/ngày: mỗi lượt (1 giờ) hỏi 1 lô 700 SP; xong cả kho thì nghỉ tới ngày sau. */
+async function runDailyStock({ now = Date.now() } = {}) {
+  let st = {};
+  try { st = JSON.parse(fs.readFileSync(STOCK_CURSOR_FILE, 'utf8')); } catch { /* lần đầu */ }
+  let { lastId = 0, startedAt = 0, done = true } = st;
+  if (done) {
+    if (now - startedAt < DAY_MS) return 0; // hôm nay đã xong
+    lastId = 0; startedAt = now;
+  }
+  const list = scraper.getProducts()
+    .filter(p => (!p.supplier || p.supplier === 'dropbuy') && !p.removed_from_dropbuy && p.id > lastId)
+    .sort((a, b) => a.id - b.id);
+  const batch = list.slice(0, STOCK_BATCH);
+  let changedCount = 0;
+  if (batch.length) {
+    const stock = await scraper.fetchStockMap(batch.map(p => p.id), scraper.getConfig(), STOCK_BATCH, { anonymous: true });
+    // Cả lô bỗng "hết hàng" là dấu hiệu API trả sai → không đụng vào tồn kho
+    const wasIn = batch.filter(p => p.in_stock !== false).length;
+    if (wasIn >= 20 && ![...stock.values()].some(Boolean)) throw new Error('Tồn kho trả về bất thường (cả lô đều hết)');
+    changedCount = await withCatalogLock(async () => {
+      const products = scraper.getProducts();
+      const changed = [];
+      for (const p of products) {
+        if (!stock.has(p.id) || (p.in_stock !== false) === stock.get(p.id)) continue;
+        p.in_stock = stock.get(p.id);
+        p.updated_at = new Date().toISOString();
+        changed.push(p);
+      }
+      if (changed.length) scraper.saveProducts(products);
+      emitChanges(changed, { source: 'stock' });
+      return changed.length;
+    });
+    lastId = batch[batch.length - 1].id;
+  }
+  fs.writeFileSync(STOCK_CURSOR_FILE, JSON.stringify({ lastId, startedAt, done: list.length <= STOCK_BATCH }));
+  return changedCount;
+}
+
 /** Hàng mới trong ngày: 1 trang danh sách + chi tiết (ảnh, màu/size) của đúng các SP chưa có trên web. */
 async function runNewProductsSync({ gapMs = 5000 } = {}) {
   const n = await runPriceSync({ allWholesale: false, maxPages: 1 });
@@ -277,6 +319,7 @@ function applyJitter(delayMs, factor = 0.2) {
  */
 function computeNextDelay(loop) {
   if (loop.failures) {
+    if (loop.baseMs >= 60 * 60 * 1000) return applyJitter(60 * 60 * 1000, 0.15); // vòng thưa: lỗi thì 1 giờ sau mới thử lại
     const backoff = Math.min(MAX_BACKOFF_MS, loop.baseMs * (2 ** loop.failures));
     return applyJitter(backoff, 0.15);
   }
@@ -297,7 +340,8 @@ function schedule(loop, fn, delayMs) {
 
 async function tick(loop, fn) {
   if (loop.running) return;
-  if (!(loop === loops.price ? syncMode.newProducts() : syncMode.enabled())) { loop.timer = null; loop.nextRun = null; return; } // đã dừng vì cảnh báo
+  const allowed = loop === loops.price ? syncMode.newProducts() : loop === loops.stock ? syncMode.dailyStock() : syncMode.enabled();
+  if (!allowed) { loop.timer = null; loop.nextRun = null; return; } // đã dừng vì cảnh báo
   loop.running = true;
   loop.lastRun = new Date().toISOString();
   const started = Date.now();
@@ -329,6 +373,11 @@ function startRealtimeSync(io) {
   if (syncMode.newProducts()) {
     console.log('[RealtimeSync] Hàng mới: 100 SP mới nhất, 1 lần/ngày (lượt đầu sau 1 giờ).');
     schedule(loops.price, loops.price.fn, 60 * 60 * 1000);
+  }
+  loops.stock.fn = () => runDailyStock();
+  if (syncMode.dailyStock()) {
+    console.log('[RealtimeSync] Tồn kho: 1 vòng/ngày, mỗi giờ 1 request (lượt đầu sau 10 phút).');
+    schedule(loops.stock, loops.stock.fn, 10 * 60 * 1000);
   }
   if (!syncMode.enabled()) {
     console.log(`[RealtimeSync] ${syncMode.OFF_MESSAGE}`);
@@ -431,6 +480,7 @@ function getSyncStatus() {
     wholesale: view(loops.wholesale),
     enabled: syncMode.enabled(),
     newProducts: syncMode.newProducts(),
+    dailyStock: syncMode.dailyStock(),
     stoppedByWarning: syncMode.stopped(),
     // giữ các trường cũ cho giao diện admin
     intervalMinutes: Math.round(loops.price.baseMs / 60000) || 1,
@@ -461,6 +511,7 @@ module.exports = {
   runPriceSync,
   runWholesaleSync,
   runNewProductsSync,
+  runDailyStock,
   computeNextDelay,
   liveCheck,
   repriceNow,

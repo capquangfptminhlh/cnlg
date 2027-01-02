@@ -44,3 +44,11 @@ test('Tồn kho: mọi lô đều lỗi → báo lỗi cả vòng', () =>
   withFetch(async () => bad(502), async () => {
     await assert.rejects(scraper.fetchStockMap(ids, config, 10, opts), /in-stock HTTP 502/);
   }));
+
+test('Tồn kho anonymous: không gửi cookie hay sid', () => {
+  let h;
+  return withFetch(async (url, init) => { h = init.headers; return ok(JSON.parse(init.body).product_ids); }, async () => {
+    await scraper.fetchStockMap([1], config, 10, { ...opts, anonymous: true });
+    assert.ok(!('Cookie' in h) && !('x-foxing-sid' in h));
+  });
+});

@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 process.env.WHOLESALE_CURSOR_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wholesale-')), 'cursor.json');
+process.env.DAILY_STOCK_FILE = path.join(path.dirname(process.env.WHOLESALE_CURSOR_FILE), 'stock.json');
 process.env.DROPBUY_STOP_FILE = path.join(path.dirname(process.env.WHOLESALE_CURSOR_FILE), 'stop.json');
 const scraper = require('../services/dropbuyScraper');
 const dropbuySession = require('../services/dropbuySession');
@@ -186,6 +187,24 @@ test('Chỉ lấy hàng mới: 1 trang, chỉ hỏi chi tiết SP chưa có, kh�
   assert.deepEqual(details, [8000, 8001]);
   assert.equal(catalog.length, 152);
   assert.equal(catalog.filter(p => p.removed_from_dropbuy).length, 0);
+});
+
+test('Tồn kho 1 vòng/ngày: mỗi lượt 1 lô 700, xong thì nghỉ tới hôm sau, không gửi phiên đăng nhập', async () => {
+  catalog = Array.from({ length: 1000 }, (_, i) => product(i + 1));
+  catalog[1].in_stock = false;
+  const calls = [];
+  scraper.fetchStockMap = async (ids, c, size, o) => { calls.push([ids.length, o.anonymous]); return new Map(ids.map(id => [id, id !== 1])); };
+  const t = Date.parse('2027-01-03T00:00:00Z'); const h = 3600e3;
+  assert.equal(await realtimeSync.runDailyStock({ now: t }), 2);
+  assert.equal(catalog[0].in_stock, false);
+  assert.equal(catalog[1].in_stock, true);
+  await realtimeSync.runDailyStock({ now: t + h });
+  await realtimeSync.runDailyStock({ now: t + 2 * h });
+  await realtimeSync.runDailyStock({ now: t + 23 * h });
+  assert.deepEqual(calls, [[700, true], [300, true]]);
+  scraper.fetchStockMap = async ids => new Map(ids.map(id => [id, false]));
+  await assert.rejects(realtimeSync.runDailyStock({ now: t + 25 * h }), /bất thường/);
+  assert.equal(catalog[5].in_stock, true);
 });
 
 test('DropBuy cảnh báo → dừng hẳn, không thử lại, khởi động lại vẫn dừng', async () => {
