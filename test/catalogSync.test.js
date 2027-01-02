@@ -92,13 +92,47 @@ test('Quét danh sách định kỳ: chỉ hỏi giá sỉ của SP mới hoặc
   assert.equal(asked.length, 11);
 });
 
-test('Quét tồn kho nền không gửi phiên đăng nhập; kiểm tra lúc đặt đơn vẫn dùng phiên', async () => {
+test('Quét nền mặc định tắt: khởi động và "Quét ngay" không gọi DropBuy', async () => {
+  delete process.env.DROPBUY_BACKGROUND_SYNC;
+  let calls = 0;
+  const hit = async () => { calls++; return new Map(); };
+  scraper.fetchStockMap = hit; scraper.fetchWholesalePrices = hit;
+  scraper.fetchAllSearchItems = async () => { calls++; return { items: [], totalRecords: 0 }; };
+  realtimeSync.startRealtimeSync(null);
+  await realtimeSync.runFullSync5Min(null);
+  const st = realtimeSync.getSyncStatus();
+  assert.equal(calls, 0);
+  assert.equal(st.active, false);
+  assert.equal(st.enabled, false);
+});
+
+test('Đặt đơn khi DropBuy từ chối tra cứu: không gỡ SP, dùng dữ liệu đã lưu thay vì báo ngừng kinh doanh', async () => {
   catalog = [product(1)];
-  const opts = [];
-  scraper.fetchStockMap = async (ids, config, o = {}) => { opts.push(!!o.anonymous); return new Map(ids.map(id => [id, true])); };
-  await realtimeSync.runStockSync();
+  scraper.searchBySku = async () => { throw new Error('lấy quá nhiều sản phẩm'); };
+  scraper.fetchStockMap = async () => new Map();
+  scraper.fetchWholesalePrices = async () => new Map();
   await realtimeSync.liveCheck([1]);
-  assert.deepEqual(opts, [true, false]);
+  assert.ok(!catalog[0].removed_from_dropbuy);
+  const detailScraper = require('../services/dropbuyDetailScraper');
+  const orig = detailScraper.fetchProductFullDetail;
+  detailScraper.fetchProductFullDetail = async () => ({ variations: [] });
+  try {
+    const r = await require('../services/variants').checkLine(catalog[0], null, { dropbuy: { cookieHeader: 'x=1' } });
+    assert.equal(r.ok, true);
+    assert.equal(r.live, false);
+    assert.equal(r.price, 115000);
+  } finally { detailScraper.fetchProductFullDetail = orig; }
+});
+
+test('cacheOnly: mở trang SP chưa có bản lưu không gọi DropBuy', async () => {
+  const orig = global.fetch;
+  let calls = 0;
+  global.fetch = async () => { calls++; throw new Error('không được gọi'); };
+  try {
+    const d = await require('../services/dropbuyDetailScraper').fetchProductFullDetail(product(987654321), false, { cacheOnly: true });
+    assert.equal(calls, 0);
+    assert.deepEqual(d.variations, []);
+  } finally { global.fetch = orig; }
 });
 
 test('Vòng quét 1 lần/ngày không bị nhân đôi vào ban đêm', () => {

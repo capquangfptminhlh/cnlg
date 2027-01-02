@@ -77,7 +77,7 @@ async function checkDropbuy() {
   }));
 
   checks.push(await timed('Tồn kho realtime (variations/in-stock)', async () => {
-    const ids = scraper.getProducts().map(p => p.id);
+    const ids = scraper.getProducts().slice(0, 20).map(p => p.id); // vài SP mẫu là đủ, không hỏi cả kho
     if (!ids.length) throw new Error('Catalog trống');
     const map = await scraper.fetchStockMap(ids, config);
     const inStock = [...map.values()].filter(Boolean).length;

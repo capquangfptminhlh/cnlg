@@ -67,7 +67,7 @@ async function downloadFile(url, destPath) {
 /**
  * Cào toàn bộ chi tiết sản phẩm từ Dropbuy (Bao gồm Album ảnh, Video, Mô tả, Thông số kỹ thuật)
  */
-async function fetchProductFullDetail(product, downloadImagesLocally = false, { force = false } = {}) {
+async function fetchProductFullDetail(product, downloadImagesLocally = false, { force = false, cacheOnly = false } = {}) {
   const productId = product.id || product.dropbuy_id;
   const cacheFile = path.join(DETAILS_DIR, `${productId}.json`);
 
@@ -79,8 +79,11 @@ async function fetchProductFullDetail(product, downloadImagesLocally = false, { 
       const validVariations = Array.isArray(cached.variations);
       const validDesc = !String(cached.description || '').trim().startsWith('{"lien-he"');
       if (fresh && cached.cache_version === CACHE_VERSION && validVariations && validDesc) return cached;
+      if (cacheOnly && validVariations) return cached; // quá hạn vẫn dùng, không gọi DropBuy
     } catch (e) {}
   }
+
+  if (cacheOnly) return basicDetail(product);
 
   const dropbuyUrl = product.dropbuy_url || `https://dropbuy.vn/${product.slug}_p${productId}`;
   console.log(`[DetailScraper] Đang cào full chi tiết SP #${productId} (${dropbuyUrl})...`);
@@ -310,24 +313,30 @@ async function fetchProductFullDetail(product, downloadImagesLocally = false, { 
   } catch (err) {
     console.error(`[DetailScraper] Lỗi khi cào chi tiết SP #${productId}:`, err.message);
     // Trả về dữ liệu cơ bản nếu cào lỗi
-    return {
-      id: productId,
-      name: product.name,
-      slug: product.slug,
-      sku: product.sku,
-      price: product.price,
-      original_price: product.original_price,
-      dropbuy_url: dropbuyUrl,
-      category_id: product.category_id,
-      category_name: product.category_name,
-      description: 'Sản phẩm chính hãng chất lượng cao phân phối bởi Hoàng Minh Store.',
-      gallery: [{ id: 'main', is_video: false, url: product.image_hd || product.image, thumb: product.image }],
-      variations: [],
-      variation_options: [],
-      fetch_failed: true,
-      cached_at: new Date().toISOString()
-    };
+    return basicDetail(product);
   }
+}
+
+/** Chi tiết tối thiểu từ catalog khi chưa có bản lưu / DropBuy lỗi. */
+function basicDetail(product) {
+  const productId = product.id || product.dropbuy_id;
+  return {
+    id: productId,
+    name: product.name,
+    slug: product.slug,
+    sku: product.sku,
+    price: product.price,
+    original_price: product.original_price,
+    dropbuy_url: product.dropbuy_url || `https://dropbuy.vn/${product.slug}_p${productId}`,
+    category_id: product.category_id,
+    category_name: product.category_name,
+    description: 'Sản phẩm chính hãng chất lượng cao phân phối bởi Hoàng Minh Store.',
+    gallery: [{ id: 'main', is_video: false, url: product.image_hd || product.image, thumb: product.image }],
+    variations: [],
+    variation_options: [],
+    fetch_failed: true,
+    cached_at: new Date().toISOString()
+  };
 }
 
 module.exports = {

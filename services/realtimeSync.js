@@ -2,13 +2,15 @@ const fs = require('fs');
 const path = require('path');
 const scraper = require('./dropbuyScraper');
 const dropbuySession = require('./dropbuySession');
+const syncMode = require('./dropbuySyncMode');
 const catalogImage = require('./catalogImage');
 const { emitAdmin, stripSupplierText } = require('./security');
 
 /**
+ * Quét nền MẶC ĐỊNH TẮT – chỉ chạy khi DROPBUY_BACKGROUND_SYNC=1 (xem dropbuySyncMode.js).
  * Đồng bộ realtime với DropBuy – 3 vòng độc lập:
  *  - Vòng GIÁ SỈ (mặc định 300s): mỗi lượt chỉ hỏi 1 lô 50 SP rồi đi tiếp lô sau, xoay hết ~14.000 SP trong khoảng 1 ngày.
- *  - Vòng TỒN KHO (mặc định 300s sau khi lượt trước xong): `variations/in-stock` cho toàn bộ SP (~21 request), không gửi phiên đăng nhập.
+ *  - Vòng TỒN KHO (mặc định 300s sau khi lượt trước xong): `variations/in-stock` cho toàn bộ SP (~21 request).
  *  - Vòng GIÁ & CATALOG (mặc định 1 ngày): quét toàn bộ kho CTV `variations/search` (~143 trang),
  *    phát hiện SP mới / SP bị gỡ; chỉ hỏi giá sỉ của SP mới hoặc vừa đổi giá công khai / flash sale.
  *    Admin bấm "Quét ngay" hoặc vừa đăng nhập → hỏi lại giá sỉ toàn bộ.
@@ -71,7 +73,7 @@ async function runStockSync() {
     const config = scraper.getConfig();
     const products = scraper.getProducts();
     const dropbuyProducts = products.filter(p => (!p.supplier || p.supplier === 'dropbuy') && !p.removed_from_dropbuy);
-    const stock = await scraper.fetchStockMap(dropbuyProducts.map(p => p.id), config, { anonymous: true });
+    const stock = await scraper.fetchStockMap(dropbuyProducts.map(p => p.id), config);
     const changed = [];
     for (const p of products) {
       if (!stock.has(p.id)) continue;
@@ -303,6 +305,10 @@ async function tick(loop, fn) {
 
 function startRealtimeSync(io) {
   ioRef = io;
+  if (!syncMode.enabled()) {
+    console.log(`[RealtimeSync] ${syncMode.OFF_MESSAGE}`);
+    return;
+  }
   console.log(`[RealtimeSync] ⚡ Tồn kho mỗi ~${STOCK_INTERVAL_MS / 1000}s, giá & catalog mỗi ~${PRICE_INTERVAL_MS / 1000}s, giá sỉ ${WHOLESALE_BATCH} SP mỗi ~${WHOLESALE_INTERVAL_MS / 1000}s (kèm jitter & night mode).`);
   loops.price.fn = () => runPriceSync({ allWholesale: false });
   loops.stock.fn = runStockSync;
@@ -314,6 +320,7 @@ function startRealtimeSync(io) {
 
 /** Chạy ngay 1 vòng đầy đủ (admin bấm "Quét ngay") */
 async function runFullSync5Min(io) {
+  if (!syncMode.enabled()) return;
   if (io) ioRef = io;
   await tick(loops.price, runPriceSync);
   await tick(loops.stock, runStockSync);
@@ -332,7 +339,7 @@ async function liveCheck(productIds) {
   try {
     const [stock, liveItems] = await Promise.all([
       scraper.fetchStockMap(targets.map(p => p.id), config),
-      Promise.all(targets.map(p => scraper.searchBySku(p.sku, config).catch(() => null)))
+      Promise.all(targets.map(p => scraper.searchBySku(p.sku, config).catch(() => undefined)))
     ]);
     const priceMap = await scraper.fetchWholesalePrices(liveItems.filter(Boolean), config);
     return await withCatalogLock(async () => {
@@ -352,7 +359,8 @@ async function liveCheck(productIds) {
             delete cur.removed_from_dropbuy;
             if (!changed.includes(cur)) changed.push(cur);
           }
-        } else if (!item && (!stock.has(cur.id) || stock.get(cur.id) === false)) {
+        } else if (item === null && (!stock.has(cur.id) || stock.get(cur.id) === false)) {
+          // (undefined = gọi lỗi / đang bị DropBuy giới hạn → không kết luận gì)
           // searchBySku không thấy và tồn kho báo false/không còn -> DropBuy đã ẩn/gỡ sản phẩm này
           if (!cur.removed_from_dropbuy) {
             cur.removed_from_dropbuy = true;
@@ -399,6 +407,7 @@ function getSyncStatus() {
     stock: view(loops.stock),
     price: view(loops.price),
     wholesale: view(loops.wholesale),
+    enabled: syncMode.enabled(),
     // giữ các trường cũ cho giao diện admin
     intervalMinutes: Math.round(loops.price.baseMs / 60000) || 1,
     lastSyncTime: loops.stock.lastOk || loops.price.lastOk,

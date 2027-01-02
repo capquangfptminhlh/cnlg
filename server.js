@@ -12,6 +12,7 @@ const orderStore = require('./services/orderStore');
 const relay = require('./services/dropbuyRelay');
 const dropbuyAuth = require('./services/dropbuyAuth');
 const realtimeSync = require('./services/realtimeSync');
+const syncMode = require('./services/dropbuySyncMode');
 const { requireAdmin, rateLimit, securityHeaders, forceHttps, getAdminPassword, sanitizeHtml, maskPhone, isAdminCookie, isAdminRequest, setAdminCookie, clearAdminCookie, emitAdmin, safeEqual, stripSupplierText, renderAdminLoginGate } = require('./services/security');
 const pricing = require('./services/pricing');
 const customers = require('./services/customers');
@@ -1836,7 +1837,7 @@ async function buildProductDetail(id) {
       return responseData;
     }
     const isDropbuy = !product.supplier || product.supplier === 'dropbuy';
-    if (isDropbuy) {
+    if (isDropbuy && syncMode.enabled()) {
       const last = liveRefreshAt.get(id) || 0;
       if (Date.now() - last > 30000) {
         liveRefreshAt.set(id, Date.now());
@@ -1846,7 +1847,7 @@ async function buildProductDetail(id) {
     const freshProduct = scraper.getProducts().find(p => p.id === id) || product;
     let detail;
     if (isDropbuy) {
-      detail = await detailScraper.fetchProductFullDetail(freshProduct, false);
+      detail = await detailScraper.fetchProductFullDetail(freshProduct, false, { cacheOnly: !syncMode.enabled() });
     } else {
       detail = {
         id: freshProduct.id,
@@ -1904,7 +1905,7 @@ async function buildProductDetail(id) {
       }));
       merged.variation_options = product.variation_options || [];
     } else {
-      merged.variants = (await variants.variantsWithPrices(freshProduct, detail).catch(() => [])).map(v => ({ ...v, image: v.image ? catalogImage.maskMediaUrl(v.image) : v.image }));
+      merged.variants = (await variants.variantsWithPrices(freshProduct, detail, undefined, { live: syncMode.enabled() }).catch(() => [])).map(v => ({ ...v, image: v.image ? catalogImage.maskMediaUrl(v.image) : v.image }));
       merged.variation_options = detail.variation_options || [];
     }
     delete merged.variations;
@@ -1966,9 +1967,9 @@ async function priceCartLines(items, toTier = (price) => price) {
     // Chi tiết (cache 6h) cho biết giá theo phân loại và khối lượng thật để tính phí ship
     let detail = null;
     if (!p.supplier || p.supplier === 'dropbuy') {
-      detail = await detailScraper.fetchProductFullDetail(p, false).catch(() => null);
+      detail = await detailScraper.fetchProductFullDetail(p, false, { cacheOnly: !syncMode.enabled() }).catch(() => null);
     }
-    const vs = await variants.variantsWithPrices(p, detail).catch(() => []);
+    const vs = await variants.variantsWithPrices(p, detail, undefined, { live: syncMode.enabled() }).catch(() => []);
     const v = vs.find(x => x.id === it.variation_id) || vs.find(x => x.id === p.variation_id) || (vs.length === 1 ? vs[0] : null);
     if (v) { price = v.price; weight = v.weight_gram; }
     price = toTier(price, v ? v.original_price : p.original_price);
@@ -2761,6 +2762,7 @@ app.post('/api/admin/config', requireAdmin, async (req, res) => {
 });
 
 app.post('/api/admin/sync', requireAdmin, (req, res) => {
+  if (!syncMode.enabled()) return res.status(409).json({ success: false, message: syncMode.OFF_MESSAGE, error: syncMode.OFF_MESSAGE });
   realtimeSync.runFullSync5Min(io)
     .then(() => emitAdmin(io, 'CATALOG_SYNC_COMPLETED', { total: scraper.getProducts().length }))
     .catch(err => console.error('[Manual sync]:', err.message));
@@ -2825,6 +2827,7 @@ app.post('/api/admin/restart', requireAdmin, (req, res) => {
 
 let imageJobRunning = false;
 app.post('/api/admin/download-all-images', requireAdmin, (req, res) => {
+  if (!syncMode.enabled()) return res.status(409).json({ success: false, message: syncMode.OFF_MESSAGE, error: syncMode.OFF_MESSAGE });
   if (imageJobRunning) return res.json({ success: true, message: 'Tiến trình tải ảnh đang chạy.' });
   const products = scraper.getProducts();
   imageJobRunning = true;
@@ -2861,7 +2864,7 @@ app.post('/api/dropbuy/login', requireAdmin, async (req, res) => {
     realtimeSync.runFullSync5Min(io).catch(err => console.error('[Sync after login]:', err.message));
     watchdog.tick(io).catch(err => console.error('[Watchdog after login]:', err.message));
     emitAdmin(io, 'DROPBUY_AUTH_CHANGED', { authenticated: true });
-    res.json({ success: true, message: 'Đăng nhập DropBuy thành công! Đang đồng bộ lại giá sỉ.', data: { username: result.username, method: result.method } });
+    res.json({ success: true, message: `Đăng nhập DropBuy thành công! ${syncMode.enabled() ? 'Đang đồng bộ lại giá sỉ.' : syncMode.OFF_MESSAGE}`, data: { username: result.username, method: result.method } });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
   }
@@ -3182,6 +3185,7 @@ app.get('/api/admin/realtime-status', requireAdmin, (req, res) => {
 });
 
 app.post('/api/realtime/sync-now', requireAdmin, (req, res) => {
+  if (!syncMode.enabled()) return res.status(409).json({ success: false, message: syncMode.OFF_MESSAGE, error: syncMode.OFF_MESSAGE });
   res.json({ success: true, message: 'Đã kích hoạt quét đồng bộ kho DropBuy ngay lập tức!' });
   realtimeSync.runFullSync5Min(io).catch(err => console.error('[Manual Sync Error]:', err.message));
 });
@@ -3497,7 +3501,7 @@ if (require.main === module) {
     orderExpiry.startOrderExpiry(io, readConfig);
     backup.startBackups();
     imageOptimizer.startPruning();
-    if (process.env.HM_IMG_WARM !== '0') {
+    if (syncMode.enabled() && process.env.HM_IMG_WARM !== '0') {
       setTimeout(() => warmProductImages().catch(() => {}), Number(process.env.HM_IMG_WARM_DELAY_MS) || 3 * 60e3).unref();
       setInterval(() => warmProductImages().catch(() => {}), 12 * 3600e3).unref();
     }

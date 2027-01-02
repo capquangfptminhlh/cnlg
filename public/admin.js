@@ -905,6 +905,10 @@ syncNowBtn.addEventListener('click', async () => {
     const res = await adminFetch('/api/admin/sync', { method: 'POST', body: JSON.stringify({ maxPages: 20 }) });
     const json = await res.json();
     uiAlert(json.message);
+    if (!res.ok) {
+      syncNowBtn.disabled = false;
+      syncNowBtn.innerHTML = '<i class="fa-solid fa-rotate"></i> Đồng Bộ Lại Toàn Bộ Kho DropBuy';
+    }
   } catch (err) {
     uiAlert('Lỗi khởi động đồng bộ: ' + err.message);
     syncNowBtn.disabled = false;
@@ -993,7 +997,15 @@ async function updateDaemonStatusUI() {
       const nextStr = d.nextSyncTime ? new Date(d.nextSyncTime).toLocaleTimeString('vi-VN') : '5 phút nữa';
       const badge = document.getElementById('daemonBadgeText');
       if (badge && d.stock && d.price) badge.innerText = `Realtime: tồn kho ${d.stock.intervalSeconds}s · giá ${d.price.intervalSeconds >= 3600 ? `${Math.round(d.price.intervalSeconds / 3600)} giờ` : `${Math.round(d.price.intervalSeconds / 60)} phút`}`;
-      if (daemonStatusText && d.stock && d.price) {
+      const liveBadge = document.getElementById('daemonStatusBadge');
+      if (liveBadge) {
+        liveBadge.textContent = d.enabled === false ? 'Đang tắt' : 'Đang chạy tự động';
+        liveBadge.className = `auth-badge ${d.enabled === false ? 'badge-disconnected' : 'badge-connected'}`;
+      }
+      if (d.enabled === false) {
+        if (badge) badge.innerText = 'Quét DropBuy: đang tắt';
+        if (daemonStatusText) daemonStatusText.textContent = `${(d.totalProducts || 0).toLocaleString('vi-VN')} SP · Quét nền DropBuy đang tắt. Giá và tồn kho là dữ liệu đã lưu, chỉ kiểm tra lại khi khách đặt đơn.`;
+      } else if (daemonStatusText && d.stock && d.price) {
         const t = x => (x ? new Date(x).toLocaleTimeString('vi-VN') : 'chưa có');
         const err = [d.stock.lastError && `tồn kho: ${esc(d.stock.lastError)}`, d.price.lastError && `giá: ${esc(d.price.lastError)}`, d.wholesale?.lastError && `giá sỉ: ${esc(d.wholesale.lastError)}`].filter(Boolean).join(' · ');
         daemonStatusText.innerHTML = `<strong>${(d.totalProducts || 0).toLocaleString('vi-VN')} SP</strong> · Tồn kho cập nhật lúc <strong>${t(d.stock.lastOk)}</strong> (${d.stock.lastDurationMs ?? '-'}ms) · Giá cập nhật lúc <strong>${t(d.price.lastOk)}</strong> · Lần quét giá kế tiếp: <strong>${t(d.price.nextRun)}</strong>${err ? ` · <span style="color:#ef4444;">Lỗi: ${err}</span>` : ''}`;

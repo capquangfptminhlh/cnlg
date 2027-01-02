@@ -52,11 +52,12 @@ function priceVariant(product, publicPrice, wholesale, ctx) {
 }
 
 /** Danh sách biến thể kèm giá bán, dùng cho trang chi tiết. */
-async function variantsWithPrices(product, detail, config = scraper.getConfig()) {
+/** live = false: không gọi DropBuy, chỉ dùng giá đã đồng bộ. */
+async function variantsWithPrices(product, detail, config = scraper.getConfig(), { live = true } = {}) {
   const list = detail?.variations || [];
   if (list.length === 0) return [];
   const ctx = scraper.getPricingContext(config);
-  const wholesale = await wholesaleFor(product.id, list.map(v => v.id), config).catch(() => new Map());
+  const wholesale = live ? await wholesaleFor(product.id, list.map(v => v.id), config).catch(() => new Map()) : new Map();
   return list.map(v => {
     // Biến thể chính: dùng giá catalog (đã đồng bộ realtime); biến thể khác: ưu tiên giá sỉ live, thiếu thì khôi phục theo giá sỉ đã đồng bộ trước đó
     const isMain = v.id === product.variation_id;
@@ -135,7 +136,8 @@ async function checkLine(product, variationId, config = scraper.getConfig()) {
 
   try {
     // 1. Tra cứu trực tiếp theo SKU và lấy giá sỉ thời gian thực (force: true, không dùng cache)
-    const item = await scraper.searchBySku(sku, config).catch(() => null);
+    let searchError = null;
+    const item = await scraper.searchBySku(sku, config).catch(e => { searchError = e; return null; });
     const liveVid = item?.unique_id || targetVid;
     const wh = liveVid ? await wholesaleFor(product.id, [liveVid], config, { force: true }).catch(() => new Map()) : new Map();
     const cachedMeta = liveVid ? wholesaleCache.get(liveVid) : null;
@@ -182,6 +184,8 @@ async function checkLine(product, variationId, config = scraper.getConfig()) {
       };
     }
 
+    // Gọi lỗi (mất mạng, bị DropBuy giới hạn) khác với "không còn bán" → dùng dữ liệu đã lưu ở dưới
+    if (searchError) throw searchError;
     return { ...base, ok: false, live: true, in_stock: false, message: `"${product.name}${base.variant_name ? ` – ${base.variant_name}` : ''}" hiện tạm ngừng kinh doanh.` };
   } catch (e) {
     // DropBuy không phản hồi: dùng dữ liệu đã đồng bộ gần nhất
