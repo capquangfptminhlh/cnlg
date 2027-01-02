@@ -248,7 +248,21 @@ async function runWholesaleSync() {
   const cursor = readWholesaleCursor();
   let batch = list.filter(p => p.id > cursor).slice(0, WHOLESALE_BATCH);
   if (!batch.length) batch = list.slice(0, WHOLESALE_BATCH); // hết vòng → quay lại đầu
+  const n = await refreshBatch(batch, config);
+  saveWholesaleCursor(batch[batch.length - 1].id);
+  return n;
+}
 
+/** Cập nhật giá F1 + tồn kho của đúng các SP có id trong danh sách (tối đa 50). */
+async function refreshProducts(ids) {
+  const config = scraper.getConfig();
+  if (!config.dropbuy?.cookieHeader) return 0;
+  const want = new Set(ids.slice(0, WHOLESALE_BATCH));
+  const batch = scraper.getProducts().filter(p => want.has(p.id) && (!p.supplier || p.supplier === 'dropbuy') && !p.removed_from_dropbuy && p.variation_id);
+  return batch.length ? refreshBatch(batch, config) : 0;
+}
+
+async function refreshBatch(batch, config) {
   const priceMap = await scraper.fetchWholesalePrices(batch.map(p => ({ unique_id: p.variation_id, product_id: p.id })), config, { timeoutMs: 20000 });
   // Lỗi → giữ nguyên vị trí, bộ lập lịch giãn nhịp rồi thử lại đúng lô này
   if (priceMap.failedBatches) throw new Error('Không lấy được lô giá sỉ');
@@ -280,7 +294,6 @@ async function runWholesaleSync() {
     }
     if (changed.length) scraper.saveProducts(products);
     emitChanges(changed, { source: 'wholesale' });
-    saveWholesaleCursor(batch[batch.length - 1].id);
     return changed.length;
   });
 }
@@ -510,6 +523,7 @@ module.exports = {
   runStockSync,
   runPriceSync,
   runWholesaleSync,
+  refreshProducts,
   runNewProductsSync,
   runDailyStock,
   computeNextDelay,

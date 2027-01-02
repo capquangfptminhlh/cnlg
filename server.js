@@ -13,6 +13,7 @@ const relay = require('./services/dropbuyRelay');
 const dropbuyAuth = require('./services/dropbuyAuth');
 const realtimeSync = require('./services/realtimeSync');
 const syncMode = require('./services/dropbuySyncMode');
+const viewRefresh = require('./services/viewRefresh').createViewRefresh({ refresh: ids => realtimeSync.refreshProducts(ids) });
 const interest = require('./services/interestCheck').createInterestCheck({ liveCheck: ids => realtimeSync.liveCheck(ids) });
 const { requireAdmin, rateLimit, securityHeaders, forceHttps, getAdminPassword, sanitizeHtml, maskPhone, isAdminCookie, isAdminRequest, setAdminCookie, clearAdminCookie, emitAdmin, safeEqual, stripSupplierText, renderAdminLoginGate } = require('./services/security');
 const pricing = require('./services/pricing');
@@ -1536,6 +1537,18 @@ app.get('/api/products/discover',rateLimit('besi-discover-search',60e3,70),(req,
   }
 });
 
+// Khách tìm kiếm / mở danh mục → cập nhật phía sau đúng các món đang hiện (services/viewRefresh.js)
+app.get('/api/products', (req, res, next) => {
+  const { search, category, brand } = req.query;
+  if (search || (category && category !== 'all') || (brand && brand !== 'all')) {
+    const send = res.json.bind(res);
+    res.json = body => {
+      if (Array.isArray(body?.data)) viewRefresh.seen(body.data.map(p => Number(p.id)), req.get('user-agent'));
+      return send(body);
+    };
+  }
+  next();
+});
 app.get('/api/products', (req, res) => {
   try {
     const { category, search, brand, page = 1, limit = 24, sort = 'default', minPrice, maxPrice, inStock, flashSale, vat, hasVat, has_vat, mall, isMall, is_mall, seed: rawSeed } = req.query;
@@ -3523,12 +3536,12 @@ if (require.main === module) {
     notify.startZaloBotPolling();
     customerReminder.start({ customers, alert: notify.alert }); // khách sỉ chờ duyệt quá 30 phút → nhắc chủ shop một lần
 
-    // Định kỳ mỗi 2 phút đồng bộ trạng thái đơn hàng từ DropBuy đến khi hoàn tất
+    // Định kỳ mỗi 30 phút đồng bộ trạng thái đơn hàng từ DropBuy đến khi hoàn tất
     setInterval(() => {
       dropbuyOrderFulfillment.syncDropbuyOrdersStatus(io).catch(err => {
         console.warn('[DropBuy Sync Interval Error]:', err.message);
       });
-    }, 2 * 60 * 1000).unref();
+    }, 30 * 60 * 1000).unref();
   });
 }
 
