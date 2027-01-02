@@ -1,20 +1,26 @@
+const fs = require('fs');
+const path = require('path');
 const scraper = require('./dropbuyScraper');
 const dropbuySession = require('./dropbuySession');
 const catalogImage = require('./catalogImage');
 const { emitAdmin, stripSupplierText } = require('./security');
 
 /**
- * Đồng bộ realtime với DropBuy – 2 vòng độc lập:
- *  - Vòng TỒN KHO (mặc định 30s sau khi lượt trước xong): `variations/in-stock` cho toàn bộ SP (~14.000 SP ≈ 15s).
- *  - Vòng GIÁ & CATALOG (mặc định 600s): quét toàn bộ kho CTV `variations/search` (~143 trang, song song)
- *    + giá sỉ F1 khi đã đăng nhập,
- *    phát hiện SP mới / SP bị gỡ.
+ * Đồng bộ realtime với DropBuy – 3 vòng độc lập:
+ *  - Vòng GIÁ SỈ (mặc định 300s): mỗi lượt chỉ hỏi 1 lô 50 SP rồi đi tiếp lô sau, xoay hết ~14.000 SP trong khoảng 1 ngày.
+ *  - Vòng TỒN KHO (mặc định 300s sau khi lượt trước xong): `variations/in-stock` cho toàn bộ SP (~21 request).
+ *  - Vòng GIÁ & CATALOG (mặc định 6 giờ): quét toàn bộ kho CTV `variations/search` (~143 trang),
+ *    phát hiện SP mới / SP bị gỡ; chỉ hỏi giá sỉ của SP mới hoặc vừa đổi giá công khai / flash sale.
+ *    Admin bấm "Quét ngay" hoặc vừa đăng nhập → hỏi lại giá sỉ toàn bộ.
  * Mọi thay đổi được đẩy qua Socket.IO dạng `PRODUCTS_UPDATED` (chỉ các SP đổi) để trang khách cập nhật tại chỗ.
  * Lỗi mạng → giãn nhịp lũy thừa (tối đa 10 phút) để không dồn request vào DropBuy.
  */
 
-const STOCK_INTERVAL_MS = Math.max(10, Number(process.env.STOCK_SYNC_SECONDS || 30)) * 1000;
-const PRICE_INTERVAL_MS = Math.max(30, Number(process.env.PRICE_SYNC_SECONDS || 600)) * 1000;
+const STOCK_INTERVAL_MS = Math.max(10, Number(process.env.STOCK_SYNC_SECONDS || 300)) * 1000;
+const PRICE_INTERVAL_MS = Math.max(30, Number(process.env.PRICE_SYNC_SECONDS || 21600)) * 1000;
+const WHOLESALE_INTERVAL_MS = Math.max(30, Number(process.env.WHOLESALE_SYNC_SECONDS || 300)) * 1000;
+const WHOLESALE_BATCH = 50; // đúng 1 request get-price
+const WHOLESALE_CURSOR_FILE = process.env.WHOLESALE_CURSOR_FILE || path.join(__dirname, '..', 'data', 'wholesale-cursor.json');
 const MAX_BACKOFF_MS = 10 * 60 * 1000;
 let lastCompleteTotal = 0; // tổng SP của lần quét đủ gần nhất
 
@@ -33,7 +39,8 @@ if (process.env.DROPBUY_API_DIR) {
 let ioRef = null;
 const loops = {
   stock: { name: 'stock', baseMs: STOCK_INTERVAL_MS, timer: null, running: false, failures: 0, lastRun: null, lastOk: null, nextRun: null, lastError: null, lastChanges: 0, lastDurationMs: null },
-  price: { name: 'price', baseMs: PRICE_INTERVAL_MS, timer: null, running: false, failures: 0, lastRun: null, lastOk: null, nextRun: null, lastError: null, lastChanges: 0, lastDurationMs: null }
+  price: { name: 'price', baseMs: PRICE_INTERVAL_MS, timer: null, running: false, failures: 0, lastRun: null, lastOk: null, nextRun: null, lastError: null, lastChanges: 0, lastDurationMs: null },
+  wholesale: { name: 'wholesale', baseMs: WHOLESALE_INTERVAL_MS, timer: null, running: false, failures: 0, lastRun: null, lastOk: null, nextRun: null, lastError: null, lastChanges: 0, lastDurationMs: null }
 };
 
 // Khoá ghi: 2 vòng + kiểm tra khi đặt hàng không ghi đè products.json lẫn nhau
@@ -82,7 +89,15 @@ async function runStockSync() {
 }
 
 // ───────────────────────── Vòng giá & catalog ─────────────────────────
-async function runPriceSync() {
+/** SP cần hỏi giá sỉ ngay: SP mới, hoặc vừa đổi giá công khai / trạng thái flash sale. */
+function needsWholesale(item, cur) {
+  if (!cur) return true;
+  const flash = item.is_flash_sale === 'T' || item.is_flash_sale === true;
+  return Number(item.price_public || item.regular_price || 0) !== Number(cur.public_price || 0) || flash !== !!cur.is_flash_sale;
+}
+
+/** allWholesale = false: giá sỉ của SP không đổi để vòng giá sỉ lo dần. */
+async function runPriceSync({ allWholesale = true } = {}) {
   const config = scraper.getConfig();
   const ctx = scraper.getPricingContext(config);
   const keepWholesale = !!config.dropbuy?.cookieHeader;
@@ -91,7 +106,8 @@ async function runPriceSync() {
   if (config.dropbuy?.cookieHeader) await dropbuySession.ensureSession(config).catch(() => null);
   const { items, totalRecords, complete, skippedVirtual = 0, failedPages = 0 } = await scraper.fetchAllSearchItems(config);
   if (items.length === 0) throw new Error('DropBuy không trả về sản phẩm nào');
-  const priceMap = await scraper.fetchWholesalePrices(items, config);
+  const known = new Map(scraper.getProducts().map(p => [p.id, p]));
+  const priceMap = await scraper.fetchWholesalePrices(allWholesale ? items : items.filter(i => needsWholesale(i, known.get(i.product_id))), config);
 
   return withCatalogLock(async () => {
     const products = scraper.getProducts();
@@ -147,6 +163,62 @@ async function runPriceSync() {
       }
     }
     console.log(`[RealtimeSync] Giá & catalog: ${items.length}/${totalRecords} SP${skippedVirtual ? ` (bỏ ${skippedVirtual} kho ảo)` : ''}${failedPages ? `, ${failedPages} trang lỗi` : ''}, giá sỉ ${priceMap.size}, ${changed.length} thay đổi, ${newCount} SP mới.`);
+    return changed.length;
+  });
+}
+
+// ───────────────────────── Vòng giá sỉ (từng lô nhỏ) ─────────────────────────
+let wholesaleCursor = null; // id SP cuối của lô trước; lưu ra file để khởi động lại vẫn đi tiếp
+function readWholesaleCursor() {
+  if (wholesaleCursor === null) {
+    try { wholesaleCursor = Number(JSON.parse(fs.readFileSync(WHOLESALE_CURSOR_FILE, 'utf8')).lastId) || 0; } catch { wholesaleCursor = 0; }
+  }
+  return wholesaleCursor;
+}
+function saveWholesaleCursor(id) {
+  wholesaleCursor = id;
+  try { fs.writeFileSync(WHOLESALE_CURSOR_FILE, JSON.stringify({ lastId: id })); } catch (e) { console.warn('[RealtimeSync] Không lưu được vị trí quét giá sỉ:', e.message); }
+}
+
+async function runWholesaleSync() {
+  const config = scraper.getConfig();
+  if (!config.dropbuy?.cookieHeader) return 0; // giá sỉ bắt buộc đăng nhập
+  const list = scraper.getProducts()
+    .filter(p => (!p.supplier || p.supplier === 'dropbuy') && !p.removed_from_dropbuy && p.variation_id)
+    .sort((a, b) => a.id - b.id);
+  if (!list.length) return 0;
+  const cursor = readWholesaleCursor();
+  let batch = list.filter(p => p.id > cursor).slice(0, WHOLESALE_BATCH);
+  if (!batch.length) batch = list.slice(0, WHOLESALE_BATCH); // hết vòng → quay lại đầu
+
+  const priceMap = await scraper.fetchWholesalePrices(batch.map(p => ({ unique_id: p.variation_id, product_id: p.id })), config, { timeoutMs: 20000 });
+  // Lỗi → giữ nguyên vị trí, bộ lập lịch giãn nhịp rồi thử lại đúng lô này
+  if (priceMap.failedBatches) throw new Error('Không lấy được lô giá sỉ');
+
+  return withCatalogLock(async () => {
+    const products = scraper.getProducts();
+    const ids = new Set(batch.map(p => p.id));
+    const ctx = scraper.getPricingContext(config);
+    const changed = [];
+    for (const p of products) {
+      const live = ids.has(p.id) && priceMap.get(p.variation_id);
+      if (!live) continue; // DropBuy không trả giá sỉ → giữ giá cũ, như vòng giá & catalog
+      const snap = () => [p.price, p.original_price, p.dropbuy_cost, p.wholesale_price, p.public_price, p.fs_program_code || null, !!p.is_flash_sale].join('|');
+      const before = snap();
+      p.wholesale_price = live.cost;
+      if (live.public_price > 0) p.public_price = live.public_price;
+      if (live.source === 'FS') p.is_flash_sale = true;
+      else if (p.fs_program_code) p.is_flash_sale = false; // flash sale giá sỉ đã kết thúc
+      p.fs_program_code = live.fs_program_code || null;
+      scraper.applyPricing(p, ctx);
+      if (snap() !== before) {
+        p.updated_at = new Date().toISOString();
+        changed.push(p);
+      }
+    }
+    if (changed.length) scraper.saveProducts(products);
+    emitChanges(changed, { source: 'wholesale' });
+    saveWholesaleCursor(batch[batch.length - 1].id);
     return changed.length;
   });
 }
@@ -220,7 +292,7 @@ async function tick(loop, fn) {
     loop.lastDurationMs = Date.now() - started;
     loop.running = false;
     const delay = computeNextDelay(loop);
-    schedule(loop, fn, delay);
+    schedule(loop, loop.fn || fn, delay); // lượt "Quét ngay" xong thì trở lại việc định kỳ
     if (ioRef) {
       ioRef.emit('REALTIME_HEARTBEAT', getPublicSyncStatus());
       emitAdmin(ioRef, 'ADMIN_REALTIME_HEARTBEAT', getSyncStatus());
@@ -230,9 +302,13 @@ async function tick(loop, fn) {
 
 function startRealtimeSync(io) {
   ioRef = io;
-  console.log(`[RealtimeSync] ⚡ Tồn kho mỗi ~${STOCK_INTERVAL_MS / 1000}s, giá & catalog mỗi ~${PRICE_INTERVAL_MS / 1000}s (kèm jitter & night mode).`);
-  schedule(loops.price, runPriceSync, 3000);
-  schedule(loops.stock, runStockSync, 8000);
+  console.log(`[RealtimeSync] ⚡ Tồn kho mỗi ~${STOCK_INTERVAL_MS / 1000}s, giá & catalog mỗi ~${PRICE_INTERVAL_MS / 1000}s, giá sỉ ${WHOLESALE_BATCH} SP mỗi ~${WHOLESALE_INTERVAL_MS / 1000}s (kèm jitter & night mode).`);
+  loops.price.fn = () => runPriceSync({ allWholesale: false });
+  loops.stock.fn = runStockSync;
+  loops.wholesale.fn = runWholesaleSync;
+  schedule(loops.price, loops.price.fn, 3000);
+  schedule(loops.stock, loops.stock.fn, 8000);
+  schedule(loops.wholesale, loops.wholesale.fn); // lô đầu sau 1 chu kỳ
 }
 
 /** Chạy ngay 1 vòng đầy đủ (admin bấm "Quét ngay") */
@@ -321,11 +397,12 @@ function getSyncStatus() {
     active: !!(loops.stock.timer || loops.price.timer),
     stock: view(loops.stock),
     price: view(loops.price),
+    wholesale: view(loops.wholesale),
     // giữ các trường cũ cho giao diện admin
     intervalMinutes: Math.round(loops.price.baseMs / 60000) || 1,
     lastSyncTime: loops.stock.lastOk || loops.price.lastOk,
     nextSyncTime: [loops.stock.nextRun, loops.price.nextRun].filter(Boolean).sort()[0] || null,
-    lastError: loops.stock.lastError || loops.price.lastError,
+    lastError: loops.stock.lastError || loops.price.lastError || loops.wholesale.lastError,
     totalProducts: scraper.getProducts().length
   };
 }
@@ -348,6 +425,7 @@ module.exports = {
   runFullSync5Min,
   runStockSync,
   runPriceSync,
+  runWholesaleSync,
   liveCheck,
   repriceNow,
   getSyncStatus,

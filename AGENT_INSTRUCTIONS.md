@@ -100,7 +100,7 @@ Server chạy mặc định tại cổng `3000` (URL: `http://localhost:3000`).
 
 ## ⚡ 7. ĐỒNG BỘ REALTIME & THIẾT LẬP GIÁ (cập nhật 19/10/2026)
 
-- `services/realtimeSync.js` chạy 2 vòng: **tồn kho** mỗi `STOCK_SYNC_SECONDS` (mặc định 30s, 1 lần gọi `variations/in-stock` cho mọi SP ~1,6s) và **giá & catalog** mỗi `PRICE_SYNC_SECONDS` (mặc định 120s, quét `variations/search` + `get-price` khi đã đăng nhập). Lỗi → giãn nhịp lũy thừa tới 10 phút.
+- `services/realtimeSync.js` chạy 3 vòng: **giá sỉ** mỗi `WHOLESALE_SYNC_SECONDS` (mặc định 300s, 1 lô 50 SP qua `get-price`, xoay hết kho ~1 ngày, vị trí lưu ở `data/wholesale-cursor.json`), **tồn kho** mỗi `STOCK_SYNC_SECONDS` (mặc định 300s, `variations/in-stock` cho mọi SP) và **giá & catalog** mỗi `PRICE_SYNC_SECONDS` (mặc định 6 giờ, quét `variations/search`, chỉ hỏi giá sỉ của SP mới / đổi giá công khai / flash sale; "Quét ngay" thì hỏi toàn bộ). Lỗi → giãn nhịp lũy thừa tới 10 phút.
 - Thay đổi được đẩy qua socket `PRODUCTS_UPDATED` (chỉ các SP đổi); `public/app.js` cập nhật tại chỗ lưới, giỏ hàng, cửa sổ chi tiết. Không tải lại cả trang.
 - Đặt hàng: `liveCheck()` tra lại từng SP trên DropBuy theo SKU + in-stock. Giá lệch với giá khách thấy hoặc hết hàng → HTTP 409 kèm dữ liệu mới, frontend cập nhật giỏ và yêu cầu khách xác nhận lại.
 - Giá bán = `services/pricing.js` (`computePrice`): giá gốc (CTV/F1 nếu đã đăng nhập, ngược lại giá niêm yết) + % lãi (mặc định / theo danh mục gốc / riêng từng SP hoặc giá cố định), lãi tối thiểu, làm tròn lên, tuỳ chọn không vượt giá niêm yết. Lưu ở `config.pricing`; đổi quy tắc → `repriceNow()` tính lại toàn bộ ngay, không cần gọi DropBuy.

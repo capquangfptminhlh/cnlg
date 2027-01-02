@@ -14,6 +14,10 @@ dropbuySession.ensureSession = async () => ({ sid: 's' });
 const item = id => ({ product_id: id, unique_id: `v${id}`, product_name: `SP ${id}`, slug: `sp-${id}`, price_public: 100000, product_type: 'P' });
 const product = id => ({ id, variation_id: `v${id}`, name: `SP ${id}`, price: 115000, public_price: 100000, dropbuy_cost: 100000, in_stock: true });
 
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+process.env.WHOLESALE_CURSOR_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wholesale-')), 'cursor.json');
 const realtimeSync = require('../services/realtimeSync');
 
 test('Quét đủ nhưng kho tụt hẳn (mất phiên → chỉ thấy kho công khai) → không gỡ SP nào', async () => {
@@ -49,4 +53,41 @@ test('liveCheck: searchBySku không thấy và stock = false → tự động đ
   assert.equal(catalog.find(p => p.id === 1).in_stock, false);
   assert.equal(catalog.find(p => p.id === 2).removed_from_dropbuy, undefined);
   assert.equal(catalog.find(p => p.id === 2).in_stock, true);
+});
+
+test('Vòng giá sỉ: mỗi lượt 1 lô 50 SP, lỗi thì thử lại đúng lô, hết kho thì quay lại đầu', async () => {
+  catalog = Array.from({ length: 120 }, (_, i) => product(i + 1));
+  const asked = [];
+  let fail = false;
+  scraper.fetchWholesalePrices = async items => {
+    asked.push([items[0].product_id, items.length]);
+    const map = new Map(fail ? [] : items.map(i => [i.unique_id, { cost: 80000, public_price: 100000, source: 'F1', fs_program_code: null }]));
+    map.failedBatches = fail ? 1 : 0;
+    return map;
+  };
+  assert.equal(await realtimeSync.runWholesaleSync(), 50);
+  assert.equal(catalog[0].wholesale_price, 80000);
+  assert.equal(catalog[0].dropbuy_cost, 80000);
+  assert.equal(catalog[50].wholesale_price, undefined);
+  fail = true;
+  await assert.rejects(realtimeSync.runWholesaleSync());
+  fail = false;
+  await realtimeSync.runWholesaleSync();
+  await realtimeSync.runWholesaleSync();
+  assert.equal(await realtimeSync.runWholesaleSync(), 0);
+  assert.deepEqual(asked, [[1, 50], [51, 50], [51, 50], [101, 20], [1, 50]]);
+});
+
+test('Quét danh sách định kỳ: chỉ hỏi giá sỉ của SP mới hoặc đổi giá công khai, SP khác giữ giá sỉ cũ', async () => {
+  catalog = Array.from({ length: 10 }, (_, i) => ({ ...product(i + 1), wholesale_price: 80000 }));
+  const items = Array.from({ length: 11 }, (_, i) => item(i + 1));
+  items[2].price_public = 120000;
+  scraper.fetchAllSearchItems = async () => ({ items, totalRecords: 11, complete: true });
+  let asked = [];
+  scraper.fetchWholesalePrices = async list => { asked = list.map(i => i.product_id); return new Map(); };
+  await realtimeSync.runPriceSync({ allWholesale: false });
+  assert.deepEqual(asked, [3, 11]);
+  assert.equal(catalog.find(p => p.id === 5).wholesale_price, 80000);
+  await realtimeSync.runPriceSync();
+  assert.equal(asked.length, 11);
 });

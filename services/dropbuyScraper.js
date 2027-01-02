@@ -176,10 +176,12 @@ async function fetchAllSearchItems(config = getConfig(), { maxPages = 200, pageS
  */
 async function fetchWholesalePrices(items, config = getConfig(), { timeoutMs = 0 } = {}) {
   const map = new Map();
+  map.failedBatches = 0; // số lô lỗi – để phân biệt "lỗi" với "SP không có giá sỉ"
   if (!config.dropbuy?.cookieHeader) return map;
   const session = await dropbuySession.ensureSession(config).catch(() => null);
   if (!session) {
     console.warn('[Scraper] Phiên DropBuy hết hạn – dùng giá công khai cho tới khi đăng nhập lại.');
+    map.failedBatches = 1;
     return map;
   }
   const reqItems = items.filter(i => i.unique_id && i.product_id).map(i => ({ variation_id: i.unique_id, product_id: i.product_id }));
@@ -187,11 +189,12 @@ async function fetchWholesalePrices(items, config = getConfig(), { timeoutMs = 0
   for (let i = 0; i < reqItems.length; i += 50) batches.push(i);
   let expired = false;
   await mapLimit(batches, 3, async i => {
-    if (expired) return;
+    if (expired) { map.failedBatches++; return; }
     try {
       const res = await fetch(DROPBUY_API_PRICE, { method: 'POST', headers: dropbuyHeaders(config), body: JSON.stringify({ items: reqItems.slice(i, i + 50) }), ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}) }); // timeoutMs: chỉ trang chi tiết (khách đang chờ) – đồng bộ cả danh mục không giới hạn
       const json = await res.json().catch(() => null);
       if (!json?.success || !Array.isArray(json.data)) {
+        map.failedBatches++;
         console.warn(`[Scraper] Không lấy được giá sỉ (lô ${i / 50 + 1}): ${json?.message || res.status}`);
         if (json?.error_code === 401) expired = true; // phiên hết hạn → dừng, dùng giá công khai
         return;
@@ -220,6 +223,7 @@ async function fetchWholesalePrices(items, config = getConfig(), { timeoutMs = 0
         });
       }
     } catch (e) {
+      map.failedBatches++;
       console.warn('[Scraper] Lỗi lấy giá sỉ:', e.message);
     }
     // Nghỉ vi mô ngẫu nhiên (20-40ms) giữa các lô giá sỉ để giảm áp lực lên DropBuy
