@@ -896,7 +896,7 @@ configForm.addEventListener('submit', async e => {
 
 // Trigger full sync
 syncNowBtn.addEventListener('click', async () => {
-  if (!await uiConfirm('Bạn có muốn đồng bộ lại 100% toàn bộ kho hàng từ DropBuy.vn ngay bây giờ?')) return;
+  if (!await uiConfirm('Chạy sớm 1 lô 50 sản phẩm DropBuy ngay bây giờ? Cả kho được cập nhật dần trong khoảng 1 ngày.')) return;
 
   syncNowBtn.disabled = true;
   syncNowBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang đồng bộ từ DropBuy...';
@@ -1004,7 +1004,11 @@ async function updateDaemonStatusUI() {
       }
       if (d.enabled === false) {
         if (badge) badge.innerText = 'Quét DropBuy: đang tắt';
-        if (daemonStatusText) daemonStatusText.textContent = `${(d.totalProducts || 0).toLocaleString('vi-VN')} SP · Quét nền DropBuy đang tắt. Giá và tồn kho là dữ liệu đã lưu, chỉ kiểm tra lại khi khách đặt đơn.`;
+        if (daemonStatusText) daemonStatusText.textContent = `${(d.totalProducts || 0).toLocaleString('vi-VN')} SP · Quét nền DropBuy đang tắt${d.stoppedByWarning ? ' vì DropBuy cảnh báo' : ''}. Giá và tồn kho là dữ liệu đã lưu, chỉ kiểm tra lại khi khách đặt đơn.`;
+      } else if (d.wholesale) {
+        const at = v => (v ? new Date(v).toLocaleTimeString('vi-VN') : 'chưa có');
+        if (badge) badge.innerText = 'Quét DropBuy: 50 SP / 5 phút';
+        if (daemonStatusText) daemonStatusText.textContent = `${(d.totalProducts || 0).toLocaleString('vi-VN')} SP · Cập nhật dần 50 SP mỗi lượt, hết kho khoảng 1 ngày. Lượt gần nhất: ${at(d.wholesale.lastOk)} · Kế tiếp: ${at(d.wholesale.nextRun)}${d.lastError ? ` · Lỗi: ${d.lastError}` : ''}`;
       } else if (daemonStatusText && d.stock && d.price) {
         const t = x => (x ? new Date(x).toLocaleTimeString('vi-VN') : 'chưa có');
         const err = [d.stock.lastError && `tồn kho: ${esc(d.stock.lastError)}`, d.price.lastError && `giá: ${esc(d.price.lastError)}`, d.wholesale?.lastError && `giá sỉ: ${esc(d.wholesale.lastError)}`].filter(Boolean).join(' · ');

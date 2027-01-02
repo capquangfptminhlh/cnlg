@@ -8,6 +8,7 @@ const PRODUCTS_FILE = path.join(DATA_DIR, 'products.json');
 const CATEGORIES_FILE = path.join(DATA_DIR, 'categories.json');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 
+const syncMode = require('./dropbuySyncMode');
 const DROPBUY_API_SEARCH = 'https://dropbuy.vn/api/proxy/bff/variations/search';
 const DROPBUY_API_PRICE = 'https://dropbuy.vn/api/proxy/bff/variations/get-price';
 const DROPBUY_API_IN_STOCK = 'https://dropbuy.vn/api/proxy/bff/variations/in-stock';
@@ -132,8 +133,9 @@ async function fetchAllSearchItems(config = getConfig(), { maxPages = 200, pageS
           headers: dropbuyHeaders(config),
           body: JSON.stringify({ page_num: pageNum, page_size: pageSize })
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
+        const json = await res.json().catch(() => null);
+        if (syncMode.inspect(res.status, json?.message)) return null; // bị giới hạn → không thử lại
+        if (!res.ok || !json) throw new Error(`HTTP ${res.status}`);
         if (!json.success || !json.data || !Array.isArray(json.data.items)) throw new Error('dữ liệu không hợp lệ');
         return json.data;
       } catch (e) {
@@ -194,6 +196,7 @@ async function fetchWholesalePrices(items, config = getConfig(), { timeoutMs = 0
       const res = await fetch(DROPBUY_API_PRICE, { method: 'POST', headers: dropbuyHeaders(config), body: JSON.stringify({ items: reqItems.slice(i, i + 50) }), ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}) }); // timeoutMs: chỉ trang chi tiết (khách đang chờ) – đồng bộ cả danh mục không giới hạn
       const json = await res.json().catch(() => null);
       if (!json?.success || !Array.isArray(json.data)) {
+        if (syncMode.inspect(res.status, json?.message)) expired = true; // bị giới hạn → không gọi lô nào nữa
         map.failedBatches++;
         console.warn(`[Scraper] Không lấy được giá sỉ (lô ${i / 50 + 1}): ${json?.message || res.status}`);
         if (json?.error_code === 401) expired = true; // phiên hết hạn → dừng, dùng giá công khai
@@ -369,8 +372,9 @@ async function fetchStockMap(ids, config = getConfig(), batchSize = 700, { retri
     for (let attempt = 0; ; attempt++) {
       try {
         const res = await fetch(DROPBUY_API_IN_STOCK, { method: 'POST', headers: dropbuyHeaders(config), body: JSON.stringify({ product_ids: ids.slice(i, i + batchSize) }) });
-        if (!res.ok) throw new Error(`in-stock HTTP ${res.status}`);
-        const json = await res.json();
+        const json = await res.json().catch(() => null);
+        if (syncMode.inspect(res.status, json?.message)) { errors.push(new Error('DropBuy đang giới hạn')); return; }
+        if (!res.ok || !json) throw new Error(`in-stock HTTP ${res.status}`);
         if (!json.success || !Array.isArray(json.data)) throw new Error(`in-stock: ${json.message || 'dữ liệu không hợp lệ'}`);
         for (const r of json.data) map.set(r.product_id, !!r.in_stock);
         // Nghỉ vi mô ngẫu nhiên (10-25ms) giữa các lô tồn kho
@@ -392,8 +396,9 @@ async function fetchStockMap(ids, config = getConfig(), batchSize = 700, { retri
 async function searchBySku(sku, config = getConfig()) {
   if (config.dropbuy?.cookieHeader) await dropbuySession.ensureSession(config).catch(() => null);
   const res = await fetch(DROPBUY_API_SEARCH, { method: 'POST', headers: dropbuyHeaders(config), body: JSON.stringify({ page_num: 1, page_size: 5, keyword: sku }) });
-  if (!res.ok) throw new Error(`search HTTP ${res.status}`);
-  const json = await res.json();
+  const json = await res.json().catch(() => null);
+  syncMode.inspect(res.status, json?.message);
+  if (!res.ok || !json) throw new Error(`search HTTP ${res.status}`);
   if (!json.success) throw new Error(json.message || 'search lỗi');
   return (json.data.items || []).find(i => i.sku === sku) || null;
 }

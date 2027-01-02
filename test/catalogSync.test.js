@@ -1,5 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+process.env.WHOLESALE_CURSOR_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wholesale-')), 'cursor.json');
+process.env.DROPBUY_STOP_FILE = path.join(path.dirname(process.env.WHOLESALE_CURSOR_FILE), 'stop.json');
 const scraper = require('../services/dropbuyScraper');
 const dropbuySession = require('../services/dropbuySession');
 
@@ -14,10 +19,8 @@ dropbuySession.ensureSession = async () => ({ sid: 's' });
 const item = id => ({ product_id: id, unique_id: `v${id}`, product_name: `SP ${id}`, slug: `sp-${id}`, price_public: 100000, product_type: 'P' });
 const product = id => ({ id, variation_id: `v${id}`, name: `SP ${id}`, price: 115000, public_price: 100000, dropbuy_cost: 100000, in_stock: true });
 
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-process.env.WHOLESALE_CURSOR_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wholesale-')), 'cursor.json');
+const realFetchStockMap = scraper.fetchStockMap;
+scraper.fetchStockMap = async () => new Map();
 const realtimeSync = require('../services/realtimeSync');
 
 test('Quét đủ nhưng kho tụt hẳn (mất phiên → chỉ thấy kho công khai) → không gỡ SP nào', async () => {
@@ -143,4 +146,41 @@ test('Vòng quét 1 lần/ngày không bị nhân đôi vào ban đêm', () => {
     assert.ok(realtimeSync.computeNextDelay({ name: 'price', baseMs: day, failures: 0 }) <= day * 1.2);
     assert.ok(realtimeSync.computeNextDelay({ name: 'stock', baseMs: 300e3, failures: 0 }) >= 300e3 * 2.4);
   } finally { global.Date = RealDate; }
+});
+
+test('Lô 50 SP cập nhật cả tồn kho của đúng lô đó', async () => {
+  catalog = Array.from({ length: 60 }, (_, i) => product(5000 + i));
+  let askedStock = [];
+  scraper.fetchWholesalePrices = async () => Object.assign(new Map(), { failedBatches: 0 });
+  scraper.fetchStockMap = async ids => { askedStock = ids; return new Map(ids.map(id => [id, id !== 5000])); };
+  await realtimeSync.runWholesaleSync();
+  assert.equal(askedStock.length, 50);
+  assert.equal(catalog[0].in_stock, false);
+  assert.equal(catalog[0].price, 115000);
+  assert.equal(catalog[1].in_stock, true);
+});
+
+test('Nhịp quét không thể đặt dày hơn 50 SP / 5 phút', () => {
+  const out = require('node:child_process').execFileSync(process.execPath, ['-e', "const s=require('./services/realtimeSync').getSyncStatus();console.log(s.wholesale.intervalSeconds, s.price.intervalSeconds)"],
+    { cwd: path.join(__dirname, '..'), env: { ...process.env, WHOLESALE_SYNC_SECONDS: '5', PRICE_SYNC_SECONDS: '60' } }).toString();
+  assert.match(out, /300 86400/);
+});
+
+test('DropBuy cảnh báo → dừng hẳn, không thử lại, khởi động lại vẫn dừng', async () => {
+  const mode = require('../services/dropbuySyncMode');
+  process.env.DROPBUY_BACKGROUND_SYNC = '1';
+  const orig = global.fetch;
+  let calls = 0;
+  let told = '';
+  mode.onStop(r => { told = r; });
+  assert.equal(mode.enabled(), true);
+  global.fetch = async () => { calls++; return { ok: false, status: 400, json: async () => ({ success: false, message: 'Cảnh cáo lần 3: anh/chị lấy quá nhiều sản phẩm trong một giờ.' }) }; };
+  try {
+    await assert.rejects(realFetchStockMap([1], { dropbuy: {} }));
+  } finally { global.fetch = orig; }
+  assert.equal(calls, 1);
+  assert.match(told, /Cảnh cáo/);
+  assert.equal(mode.enabled(), false);
+  assert.ok(fs.existsSync(process.env.DROPBUY_STOP_FILE));
+  delete process.env.DROPBUY_BACKGROUND_SYNC;
 });
