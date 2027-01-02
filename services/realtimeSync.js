@@ -4,6 +4,7 @@ const scraper = require('./dropbuyScraper');
 const dropbuySession = require('./dropbuySession');
 const syncMode = require('./dropbuySyncMode');
 const notify = require('./notify');
+const detailScraper = require('./dropbuyDetailScraper');
 const catalogImage = require('./catalogImage');
 const { emitAdmin, stripSupplierText } = require('./security');
 
@@ -96,6 +97,7 @@ function needsWholesale(item, cur) {
   return Number(item.price_public || item.regular_price || 0) !== Number(cur.public_price || 0) || flash !== !!cur.is_flash_sale;
 }
 
+let lastNewIds = []; // SP mới của lượt quét gần nhất
 /** allWholesale = false: giá sỉ của SP không đổi để vòng giá sỉ lo dần. */
 async function runPriceSync({ allWholesale = true, maxPages } = {}) {
   const config = scraper.getConfig();
@@ -115,6 +117,7 @@ async function runPriceSync({ allWholesale = true, maxPages } = {}) {
     const liveIds = new Set();
     const changed = [];
     let newCount = 0;
+    lastNewIds = [];
 
     for (const item of items) {
       const cur = byId.get(item.product_id);
@@ -122,6 +125,7 @@ async function runPriceSync({ allWholesale = true, maxPages } = {}) {
       liveIds.add(fresh.id);
       if (!cur) {
         newCount++;
+        lastNewIds.push(fresh.id);
         products.push(fresh);
         byId.set(fresh.id, fresh);
         changed.push(fresh);
@@ -165,6 +169,18 @@ async function runPriceSync({ allWholesale = true, maxPages } = {}) {
     console.log(`[RealtimeSync] Giá & catalog: ${items.length}/${totalRecords} SP${skippedVirtual ? ` (bỏ ${skippedVirtual} kho ảo)` : ''}${failedPages ? `, ${failedPages} trang lỗi` : ''}, giá sỉ ${priceMap.size}, ${changed.length} thay đổi, ${newCount} SP mới.`);
     return changed.length;
   });
+}
+
+/** Hàng mới trong ngày: 1 trang danh sách + chi tiết (ảnh, màu/size) của đúng các SP chưa có trên web. */
+async function runNewProductsSync({ gapMs = 5000 } = {}) {
+  const n = await runPriceSync({ allWholesale: false, maxPages: 1 });
+  for (const id of [...lastNewIds]) {
+    if (!syncMode.newProducts()) break; // vừa bị cảnh báo
+    const p = scraper.getProducts().find(x => x.id === id);
+    if (p) await detailScraper.fetchProductFullDetail(p, false).catch(() => null);
+    await new Promise(r => setTimeout(r, gapMs));
+  }
+  return n;
 }
 
 // ───────────────────────── Vòng giá sỉ (từng lô nhỏ) ─────────────────────────
@@ -281,7 +297,7 @@ function schedule(loop, fn, delayMs) {
 
 async function tick(loop, fn) {
   if (loop.running) return;
-  if (!syncMode.enabled()) { loop.timer = null; loop.nextRun = null; return; } // đã dừng vì cảnh báo
+  if (!(loop === loops.price ? syncMode.newProducts() : syncMode.enabled())) { loop.timer = null; loop.nextRun = null; return; } // đã dừng vì cảnh báo
   loop.running = true;
   loop.lastRun = new Date().toISOString();
   const started = Date.now();
@@ -308,17 +324,20 @@ async function tick(loop, fn) {
 
 function startRealtimeSync(io) {
   ioRef = io;
+  syncMode.onStop(reason => notify.info(`⚠️ Đã DỪNG lấy dữ liệu DropBuy vì DropBuy giới hạn: ${reason}`));
+  loops.price.fn = () => runNewProductsSync();
+  if (syncMode.newProducts()) {
+    console.log('[RealtimeSync] Hàng mới: 100 SP mới nhất, 1 lần/ngày (lượt đầu sau 1 giờ).');
+    schedule(loops.price, loops.price.fn, 60 * 60 * 1000);
+  }
   if (!syncMode.enabled()) {
     console.log(`[RealtimeSync] ${syncMode.OFF_MESSAGE}`);
     return;
   }
-  console.log(`[RealtimeSync] Quét nhỏ giọt: ${WHOLESALE_BATCH} SP mỗi ~${WHOLESALE_INTERVAL_MS / 1000}s, hàng mới 1 lần/ngày.`);
-  syncMode.onStop(reason => notify.info(`⚠️ Đã DỪNG quét kho DropBuy vì DropBuy giới hạn: ${reason}`));
-  loops.price.fn = () => runPriceSync({ allWholesale: false, maxPages: 1 });
+  console.log(`[RealtimeSync] Quét nhỏ giọt: ${WHOLESALE_BATCH} SP mỗi ~${WHOLESALE_INTERVAL_MS / 1000}s.`);
   loops.wholesale.fn = runWholesaleSync;
   // Không quét ngay lúc bật: khởi động lại nhiều lần không dồn request
   schedule(loops.wholesale, loops.wholesale.fn);
-  schedule(loops.price, loops.price.fn, 60 * 60 * 1000);
 }
 
 /** Admin bấm "Quét ngay" / vừa đăng nhập: chỉ chạy sớm 1 lô 50 SP, và không dày hơn nhịp thường. */
@@ -411,6 +430,7 @@ function getSyncStatus() {
     price: view(loops.price),
     wholesale: view(loops.wholesale),
     enabled: syncMode.enabled(),
+    newProducts: syncMode.newProducts(),
     stoppedByWarning: syncMode.stopped(),
     // giữ các trường cũ cho giao diện admin
     intervalMinutes: Math.round(loops.price.baseMs / 60000) || 1,
@@ -440,6 +460,7 @@ module.exports = {
   runStockSync,
   runPriceSync,
   runWholesaleSync,
+  runNewProductsSync,
   computeNextDelay,
   liveCheck,
   repriceNow,

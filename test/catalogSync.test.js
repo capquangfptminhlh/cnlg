@@ -166,6 +166,28 @@ test('Nhịp quét không thể đặt dày hơn 50 SP / 5 phút', () => {
   assert.match(out, /300 86400/);
 });
 
+test('Chỉ lấy hàng mới: 1 trang, chỉ hỏi chi tiết SP chưa có, không gỡ và không quét hàng cũ', async () => {
+  const detailScraper = require('../services/dropbuyDetailScraper');
+  const orig = detailScraper.fetchProductFullDetail;
+  process.env.DROPBUY_NEW_PRODUCTS = '1';
+  catalog = Array.from({ length: 150 }, (_, i) => ({ ...product(7000 + i), wholesale_price: 80000 }));
+  let opts; const details = []; let priced = [];
+  scraper.fetchAllSearchItems = async (c, o) => { opts = o; return { items: [7000, 7001, 8000, 8001].map(item), totalRecords: 14000, complete: false }; };
+  scraper.fetchWholesalePrices = async l => { priced = l.map(i => i.product_id); return new Map(); };
+  detailScraper.fetchProductFullDetail = async p => { details.push(p.id); return {}; };
+  try {
+    await realtimeSync.runNewProductsSync({ gapMs: 0 });
+    const mode = require('../services/dropbuySyncMode');
+    assert.equal(mode.newProducts(), true);
+    assert.equal(mode.enabled(), false);
+  } finally { detailScraper.fetchProductFullDetail = orig; delete process.env.DROPBUY_NEW_PRODUCTS; }
+  assert.equal(opts.maxPages, 1);
+  assert.deepEqual(priced, [8000, 8001]);
+  assert.deepEqual(details, [8000, 8001]);
+  assert.equal(catalog.length, 152);
+  assert.equal(catalog.filter(p => p.removed_from_dropbuy).length, 0);
+});
+
 test('DropBuy cảnh báo → dừng hẳn, không thử lại, khởi động lại vẫn dừng', async () => {
   const mode = require('../services/dropbuySyncMode');
   process.env.DROPBUY_BACKGROUND_SYNC = '1';

@@ -13,6 +13,7 @@ if (!fs.existsSync(IMAGES_DIR)) fs.mkdirSync(IMAGES_DIR, { recursive: true });
 
 const CDN_BASE = 'https://r6i.pen.dropbuy.vn';
 // Bản cache chi tiết hết hạn sau 6 giờ (trước đây cache vĩnh viễn → biến thể/ảnh/mô tả cũ mãi)
+const syncMode = require('./dropbuySyncMode');
 const DETAIL_TTL_MS = Number(process.env.DETAIL_CACHE_HOURS || 6) * 3600 * 1000;
 const CACHE_VERSION = 3;
 
@@ -108,6 +109,7 @@ async function fetchProductFullDetail(product, downloadImagesLocally = false, { 
     if (cookieHeader) reqHeaders['Cookie'] = cookieHeader;
     const res = await fetch(dropbuyUrl, { headers: reqHeaders, signal: AbortSignal.timeout(10000) }); // không để khách chờ DropBuy quá 10 s
 
+    syncMode.inspect(res.status);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const html = await res.text();
 
