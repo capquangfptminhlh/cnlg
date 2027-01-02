@@ -13,6 +13,7 @@ const relay = require('./services/dropbuyRelay');
 const dropbuyAuth = require('./services/dropbuyAuth');
 const realtimeSync = require('./services/realtimeSync');
 const syncMode = require('./services/dropbuySyncMode');
+const interest = require('./services/interestCheck').createInterestCheck({ liveCheck: ids => realtimeSync.liveCheck(ids) });
 const { requireAdmin, rateLimit, securityHeaders, forceHttps, getAdminPassword, sanitizeHtml, maskPhone, isAdminCookie, isAdminRequest, setAdminCookie, clearAdminCookie, emitAdmin, safeEqual, stripSupplierText, renderAdminLoginGate } = require('./services/security');
 const pricing = require('./services/pricing');
 const customers = require('./services/customers');
@@ -1800,6 +1801,18 @@ app.get('/api/products/:id', async (req, res) => {
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
+});
+// Khách chọn phân loại / thêm vào giỏ → kiểm tra đúng món đó (có giới hạn, xem services/interestCheck.js)
+app.post('/api/products/:id/check', rateLimit('interest', 10 * 60e3, 30), async (req, res) => {
+  const id = Number(req.params.id);
+  const product = Number.isSafeInteger(id) ? storeCatalog.findProduct(id) : null;
+  if (!product || product.removed_from_dropbuy || storeCatalog.sourceOf(id)) return res.json({ success: true, changed: false });
+  // SP gộp: mỗi phân loại có thể là 1 SP DropBuy riêng
+  const v = (product.variants || []).find(x => String(x.id) === String(req.body?.variation_id || ''));
+  const target = Number(v?.product_id) || product.id;
+  const r = await interest.check(target).catch(() => ({}));
+  if (r.changed) { productDetailCache.delete(id); productDetailCache.delete(product.id); }
+  res.json({ success: true, changed: !!r.changed });
 });
 async function buildProductDetail(id) {
   {

@@ -963,8 +963,29 @@ function renderVariantPicker(prod) {
     </div>`;
 }
 
+/** Khách quan tâm thật (chọn phân loại / thêm giỏ) → nhờ máy chủ kiểm tra giá & tồn kho món này; đổi thì hiện giá mới ngay. */
+const interestChecked = new Set();
+function checkInterest(productId, variationId) {
+  const key = `${productId}:${variationId || ''}`;
+  if (interestChecked.has(key)) return;
+  interestChecked.add(key);
+  fetch(`/api/products/${Number(productId)}/check`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ variation_id: variationId || null }) })
+    .then(r => r.json())
+    .then(j => (j.changed && state.activeDetailProduct?.id === productId ? fetch(`/api/products/${Number(productId)}`, { cache: 'no-store' }).then(r => r.json()) : null))
+    .then(j => {
+      if (!j?.success || state.activeDetailProduct?.id !== productId) return;
+      const before = selectedVariant()?.price ?? state.activeDetailProduct.price;
+      state.activeDetailProduct = j.data;
+      renderDetailModal(j.data);
+      const after = selectedVariant()?.price ?? j.data.price;
+      if (after !== before) showToast(`Giá vừa cập nhật: ${formatPrice(after)}`);
+    })
+    .catch(() => {});
+}
+
 function pickVariant(id) {
   state.selectedVariantId = id;
+  if (state.activeDetailProduct) checkInterest(state.activeDetailProduct.id, id);
   const v = selectedVariant();
   if (v?.image) state.selectedGalleryIndex = -1;
   renderDetailModal(state.activeDetailProduct);
@@ -1511,6 +1532,7 @@ function cartLine(p, quantity, variant = null) {
 }
 
 function addLineToCart(line) {
+  checkInterest(line.id, line.variation_id);
   trackStep('cart');
   const cached = productCache.get(Number(line.id));
   BesiTracker.trackProduct(cached || line, 6);
