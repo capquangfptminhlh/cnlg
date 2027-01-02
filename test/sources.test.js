@@ -221,6 +221,15 @@ test('Bảo hành đọc từ trang SP nguồn', () => {
 test('Nguồn sỉ: khi nguồn bị tắt (enabled = false) thì ẩn khỏi catalog bán lẻ', () => {
   const catalog = require('../services/catalog');
   assert.equal(typeof catalog.isSourceEnabled, 'function');
-  assert.equal(catalog.isSourceEnabled({ def: { key: 'tm_test_random' } }), true);
-  assert.equal(catalog.isSourceEnabled({ def: { key: 'techmall' } }), false);
+  // Cấu hình giả: không phụ thuộc data/config.json của máy đang chạy test
+  const isConfig = p => String(p).endsWith(path.join('data', 'config.json'));
+  const { existsSync, readFileSync } = fs;
+  fs.existsSync = p => isConfig(p) || existsSync(p);
+  fs.readFileSync = (p, ...a) => (isConfig(p) ? JSON.stringify({ sources: { techmall: { enabled: false } } }) : readFileSync(p, ...a));
+  try {
+    assert.equal(catalog.isSourceEnabled({ def: { key: 'tm_test_random' } }), true);
+    assert.equal(catalog.isSourceEnabled({ def: { key: 'techmall' } }), false);
+  } finally {
+    Object.assign(fs, { existsSync, readFileSync });
+  }
 });
