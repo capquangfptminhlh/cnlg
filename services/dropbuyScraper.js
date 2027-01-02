@@ -358,8 +358,10 @@ async function syncCatalog(options = {}) {
  * Tồn kho realtime: `variations/in-stock` nhận danh sách product_ids, trả [{product_id, in_stock}].
  * ~1,6s cho toàn bộ ~1.300 SP → đủ nhanh để quét mỗi 30 giây.
  */
-async function fetchStockMap(ids, config = getConfig(), batchSize = 700, { retries = 2, retryDelayMs = 1500 } = {}) {
+async function fetchStockMap(ids, config = getConfig(), batchSize = 700, { retries = 2, retryDelayMs = 1500, anonymous = false } = {}) {
   const map = new Map();
+  // in-stock là API công khai: quét nền không cần gửi cookie / sid của tài khoản đại lý
+  const reqConfig = anonymous ? { ...config, dropbuy: { ...config.dropbuy, cookieHeader: '' } } : config;
   const starts = [];
   for (let i = 0; i < ids.length; i += batchSize) starts.push(i);
   const errors = [];
@@ -368,7 +370,7 @@ async function fetchStockMap(ids, config = getConfig(), batchSize = 700, { retri
   await mapLimit(starts, 3, async i => {
     for (let attempt = 0; ; attempt++) {
       try {
-        const res = await fetch(DROPBUY_API_IN_STOCK, { method: 'POST', headers: dropbuyHeaders(config), body: JSON.stringify({ product_ids: ids.slice(i, i + batchSize) }) });
+        const res = await fetch(DROPBUY_API_IN_STOCK, { method: 'POST', headers: dropbuyHeaders(reqConfig), body: JSON.stringify({ product_ids: ids.slice(i, i + batchSize) }) });
         if (!res.ok) throw new Error(`in-stock HTTP ${res.status}`);
         const json = await res.json();
         if (!json.success || !Array.isArray(json.data)) throw new Error(`in-stock: ${json.message || 'dữ liệu không hợp lệ'}`);

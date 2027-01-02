@@ -992,7 +992,7 @@ async function updateDaemonStatusUI() {
       const lastStr = d.lastSyncTime ? new Date(d.lastSyncTime).toLocaleTimeString('vi-VN') : 'chưa có';
       const nextStr = d.nextSyncTime ? new Date(d.nextSyncTime).toLocaleTimeString('vi-VN') : '5 phút nữa';
       const badge = document.getElementById('daemonBadgeText');
-      if (badge && d.stock && d.price) badge.innerText = `Realtime: tồn kho ${d.stock.intervalSeconds}s · giá ${Math.round(d.price.intervalSeconds / 60)} phút`;
+      if (badge && d.stock && d.price) badge.innerText = `Realtime: tồn kho ${d.stock.intervalSeconds}s · giá ${d.price.intervalSeconds >= 3600 ? `${Math.round(d.price.intervalSeconds / 3600)} giờ` : `${Math.round(d.price.intervalSeconds / 60)} phút`}`;
       if (daemonStatusText && d.stock && d.price) {
         const t = x => (x ? new Date(x).toLocaleTimeString('vi-VN') : 'chưa có');
         const err = [d.stock.lastError && `tồn kho: ${esc(d.stock.lastError)}`, d.price.lastError && `giá: ${esc(d.price.lastError)}`, d.wholesale?.lastError && `giá sỉ: ${esc(d.wholesale.lastError)}`].filter(Boolean).join(' · ');

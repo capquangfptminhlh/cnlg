@@ -8,8 +8,8 @@ const { emitAdmin, stripSupplierText } = require('./security');
 /**
  * Đồng bộ realtime với DropBuy – 3 vòng độc lập:
  *  - Vòng GIÁ SỈ (mặc định 300s): mỗi lượt chỉ hỏi 1 lô 50 SP rồi đi tiếp lô sau, xoay hết ~14.000 SP trong khoảng 1 ngày.
- *  - Vòng TỒN KHO (mặc định 300s sau khi lượt trước xong): `variations/in-stock` cho toàn bộ SP (~21 request).
- *  - Vòng GIÁ & CATALOG (mặc định 6 giờ): quét toàn bộ kho CTV `variations/search` (~143 trang),
+ *  - Vòng TỒN KHO (mặc định 300s sau khi lượt trước xong): `variations/in-stock` cho toàn bộ SP (~21 request), không gửi phiên đăng nhập.
+ *  - Vòng GIÁ & CATALOG (mặc định 1 ngày): quét toàn bộ kho CTV `variations/search` (~143 trang),
  *    phát hiện SP mới / SP bị gỡ; chỉ hỏi giá sỉ của SP mới hoặc vừa đổi giá công khai / flash sale.
  *    Admin bấm "Quét ngay" hoặc vừa đăng nhập → hỏi lại giá sỉ toàn bộ.
  * Mọi thay đổi được đẩy qua Socket.IO dạng `PRODUCTS_UPDATED` (chỉ các SP đổi) để trang khách cập nhật tại chỗ.
@@ -17,7 +17,7 @@ const { emitAdmin, stripSupplierText } = require('./security');
  */
 
 const STOCK_INTERVAL_MS = Math.max(10, Number(process.env.STOCK_SYNC_SECONDS || 300)) * 1000;
-const PRICE_INTERVAL_MS = Math.max(30, Number(process.env.PRICE_SYNC_SECONDS || 21600)) * 1000;
+const PRICE_INTERVAL_MS = Math.max(30, Number(process.env.PRICE_SYNC_SECONDS || 86400)) * 1000;
 const WHOLESALE_INTERVAL_MS = Math.max(30, Number(process.env.WHOLESALE_SYNC_SECONDS || 300)) * 1000;
 const WHOLESALE_BATCH = 50; // đúng 1 request get-price
 const WHOLESALE_CURSOR_FILE = process.env.WHOLESALE_CURSOR_FILE || path.join(__dirname, '..', 'data', 'wholesale-cursor.json');
@@ -71,7 +71,7 @@ async function runStockSync() {
     const config = scraper.getConfig();
     const products = scraper.getProducts();
     const dropbuyProducts = products.filter(p => (!p.supplier || p.supplier === 'dropbuy') && !p.removed_from_dropbuy);
-    const stock = await scraper.fetchStockMap(dropbuyProducts.map(p => p.id), config);
+    const stock = await scraper.fetchStockMap(dropbuyProducts.map(p => p.id), config, { anonymous: true });
     const changed = [];
     for (const p of products) {
       if (!stock.has(p.id)) continue;
@@ -262,7 +262,8 @@ function computeNextDelay(loop) {
   }
   const vnHour = getVietnamHour();
   const isNight = vnHour >= 0 && vnHour < 6;
-  const nightMultiplier = isNight ? (loop.name === 'stock' ? 3 : 2) : 1;
+  // Vòng dài (≥ 1 giờ) không giãn thêm, nếu không quét 1 lần/ngày sẽ thành 2 ngày
+  const nightMultiplier = isNight && loop.baseMs < 60 * 60 * 1000 ? (loop.name === 'stock' ? 3 : 2) : 1;
   const targetMs = loop.baseMs * nightMultiplier;
   return applyJitter(targetMs, 0.2);
 }
@@ -426,6 +427,7 @@ module.exports = {
   runStockSync,
   runPriceSync,
   runWholesaleSync,
+  computeNextDelay,
   liveCheck,
   repriceNow,
   getSyncStatus,

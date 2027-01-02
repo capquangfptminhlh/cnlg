@@ -91,3 +91,22 @@ test('Quét danh sách định kỳ: chỉ hỏi giá sỉ của SP mới hoặc
   await realtimeSync.runPriceSync();
   assert.equal(asked.length, 11);
 });
+
+test('Quét tồn kho nền không gửi phiên đăng nhập; kiểm tra lúc đặt đơn vẫn dùng phiên', async () => {
+  catalog = [product(1)];
+  const opts = [];
+  scraper.fetchStockMap = async (ids, config, o = {}) => { opts.push(!!o.anonymous); return new Map(ids.map(id => [id, true])); };
+  await realtimeSync.runStockSync();
+  await realtimeSync.liveCheck([1]);
+  assert.deepEqual(opts, [true, false]);
+});
+
+test('Vòng quét 1 lần/ngày không bị nhân đôi vào ban đêm', () => {
+  const day = 86400e3;
+  const RealDate = Date;
+  global.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : ['2027-01-01T19:00:00Z'])); } }; // 02h VN
+  try {
+    assert.ok(realtimeSync.computeNextDelay({ name: 'price', baseMs: day, failures: 0 }) <= day * 1.2);
+    assert.ok(realtimeSync.computeNextDelay({ name: 'stock', baseMs: 300e3, failures: 0 }) >= 300e3 * 2.4);
+  } finally { global.Date = RealDate; }
+});
